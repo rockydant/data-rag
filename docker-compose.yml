@@ -128,6 +128,26 @@ services:
       timeout: 10s
       retries: 3
 
+  # Angular Frontend - Professional UI
+  rag-angular-frontend:
+    build:
+      context: ./frontend-angular
+      dockerfile: Dockerfile
+    container_name: rag-angular-frontend
+    restart: unless-stopped
+    ports:
+      - "4200:80"
+    depends_on:
+      rag-backend:
+        condition: service_healthy
+    environment:
+      - NODE_ENV=production
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:80/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
   # Redis Cache
   redis:
     image: redis:7.4-alpine

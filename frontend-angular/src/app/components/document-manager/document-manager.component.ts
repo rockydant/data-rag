@@ -1,0 +1,285 @@
+import { Component, OnInit } from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { ApiService } from '../../services/api.service';
+import { Document } from '../../models/document.model';
+
+@Component({
+  selector: 'app-document-manager',
+  standalone: true,
+  imports: [CommonModule],
+  template: `
+    <div class="card">
+      <div class="flex items-center justify-between mb-6">
+        <h2 class="text-lg font-semibold text-gray-900">Documents</h2>
+        <span class="text-sm text-gray-500">({{ documents.length }})</span>
+      </div>
+
+      <!-- Upload Section -->
+      <div class="mb-6">
+        <div class="border-2 border-dashed border-gray-300 rounded-lg p-6 text-center hover:border-primary-400 transition-colors duration-200">
+          <input
+            type="file"
+            #fileInput
+            (change)="onFileSelected($event)"
+            accept=".pdf,.txt,.docx,.md,.html"
+            class="hidden"
+            multiple>
+          
+          <div class="space-y-2">
+            <svg class="mx-auto h-12 w-12 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"></path>
+            </svg>
+            <div class="text-sm text-gray-600">
+              <button
+                (click)="fileInput.click()"
+                class="font-medium text-primary-600 hover:text-primary-500 transition-colors duration-200">
+                Click to upload
+              </button>
+              <span class="text-gray-500"> or drag and drop</span>
+            </div>
+            <p class="text-xs text-gray-500">PDF, TXT, DOCX, MD, HTML files</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Loading State -->
+      <div *ngIf="isLoading" class="flex items-center justify-center py-8">
+        <div class="flex items-center space-x-2 text-gray-500">
+          <svg class="animate-spin h-5 w-5" fill="none" viewBox="0 0 24 24">
+            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+          </svg>
+          <span>Loading documents...</span>
+        </div>
+      </div>
+
+      <!-- Documents List -->
+      <div *ngIf="!isLoading" class="space-y-3 max-h-96 overflow-y-auto">
+        <div *ngIf="documents.length === 0" class="text-center py-8 text-gray-500">
+          <svg class="mx-auto h-12 w-12 text-gray-300 mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
+          </svg>
+          <p class="text-sm">No documents uploaded yet</p>
+          <p class="text-xs text-gray-400 mt-1">Upload your first document to get started</p>
+        </div>
+
+        <div *ngFor="let doc of documents" class="group bg-gray-50 rounded-lg p-4 hover:bg-gray-100 transition-colors duration-200">
+          <div class="flex items-start justify-between">
+            <div class="flex-1 min-w-0">
+              <div class="flex items-center space-x-2 mb-2">
+                <div class="flex-shrink-0">
+                  <div [ngClass]="getFileIconClass(doc.title)">
+                    <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
+                      <path [attr.d]="getFileIconPath(doc.title)"></path>
+                    </svg>
+                  </div>
+                </div>
+                <h3 class="text-sm font-medium text-gray-900 truncate" [title]="doc.title">
+                  {{ doc.title }}
+                </h3>
+              </div>
+              
+              <div class="flex items-center space-x-4 text-xs text-gray-500">
+                <span class="flex items-center space-x-1">
+                  <div [ngClass]="getStatusClass(doc.status)"></div>
+                  <span>{{ doc.status | titlecase }}</span>
+                </span>
+                <span>{{ formatFileSize(doc.size) }}</span>
+                <span>{{ formatDate(doc.created_at) }}</span>
+              </div>
+            </div>
+            
+            <div class="flex items-center space-x-2 ml-4">
+              <button
+                (click)="deleteDocument(doc)"
+                class="opacity-0 group-hover:opacity-100 p-1 text-gray-400 hover:text-red-600 transition-all duration-200"
+                title="Delete document">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path>
+                </svg>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Upload Progress -->
+      <div *ngIf="uploadingFiles.length > 0" class="mt-4 space-y-2">
+        <h4 class="text-sm font-medium text-gray-700">Uploading...</h4>
+        <div *ngFor="let file of uploadingFiles" class="flex items-center space-x-3 text-sm">
+          <div class="flex-1">
+            <div class="flex items-center justify-between">
+              <span class="text-gray-600">{{ file.name }}</span>
+              <span class="text-gray-500">{{ file.status }}</span>
+            </div>
+            <div class="w-full bg-gray-200 rounded-full h-2 mt-1">
+              <div class="bg-primary-600 h-2 rounded-full transition-all duration-300" [style.width.%]="file.progress"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Error Message -->
+      <div *ngIf="errorMessage" class="mt-4 p-3 bg-red-50 border border-red-200 rounded-lg">
+        <div class="flex">
+          <div class="flex-shrink-0">
+            <svg class="h-5 w-5 text-red-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+            </svg>
+          </div>
+          <div class="ml-3">
+            <p class="text-sm text-red-700">{{ errorMessage }}</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  `,
+  styles: []
+})
+export class DocumentManagerComponent implements OnInit {
+  documents: Document[] = [];
+  isLoading = false;
+  errorMessage = '';
+  uploadingFiles: Array<{name: string, progress: number, status: string}> = [];
+
+  constructor(private apiService: ApiService) {}
+
+  ngOnInit(): void {
+    this.loadDocuments();
+  }
+
+  loadDocuments(): void {
+    this.isLoading = true;
+    this.errorMessage = '';
+
+    this.apiService.getDocuments().subscribe({
+      next: (response) => {
+        this.documents = response.documents;
+        this.isLoading = false;
+      },
+      error: (error) => {
+        this.errorMessage = error.message || 'Failed to load documents.';
+        this.isLoading = false;
+        console.error('Error loading documents:', error);
+      }
+    });
+  }
+
+  onFileSelected(event: any): void {
+    const files = event.target.files;
+    if (!files || files.length === 0) return;
+
+    Array.from(files).forEach((file: any) => {
+      this.uploadFile(file as File);
+    });
+
+    // Reset the input
+    event.target.value = '';
+  }
+
+  uploadFile(file: File): void {
+    const uploadItem = {
+      name: file.name,
+      progress: 0,
+      status: 'Uploading...'
+    };
+    this.uploadingFiles.push(uploadItem);
+
+    this.apiService.uploadDocument(file).subscribe({
+      next: (response) => {
+        uploadItem.progress = 100;
+        uploadItem.status = 'Complete';
+        
+        setTimeout(() => {
+          this.uploadingFiles = this.uploadingFiles.filter(f => f !== uploadItem);
+          this.loadDocuments(); // Refresh the documents list
+        }, 1000);
+      },
+      error: (error) => {
+        uploadItem.status = 'Failed';
+        this.errorMessage = error.message || 'Failed to upload document.';
+        console.error('Upload error:', error);
+        
+        setTimeout(() => {
+          this.uploadingFiles = this.uploadingFiles.filter(f => f !== uploadItem);
+        }, 3000);
+      }
+    });
+  }
+
+  deleteDocument(document: Document): void {
+    if (!confirm(`Are you sure you want to delete "${document.title}"? This action cannot be undone.`)) {
+      return;
+    }
+
+    this.apiService.deleteDocument(document.id).subscribe({
+      next: (response) => {
+        this.loadDocuments(); // Refresh the documents list
+      },
+      error: (error) => {
+        this.errorMessage = error.message || 'Failed to delete document.';
+        console.error('Delete error:', error);
+      }
+    });
+  }
+
+  getFileIconClass(filename: string): string {
+    const ext = filename.split('.').pop()?.toLowerCase();
+    switch (ext) {
+      case 'pdf':
+        return 'w-8 h-8 bg-red-100 text-red-600 rounded-lg flex items-center justify-center';
+      case 'txt':
+        return 'w-8 h-8 bg-blue-100 text-blue-600 rounded-lg flex items-center justify-center';
+      case 'docx':
+        return 'w-8 h-8 bg-blue-100 text-blue-600 rounded-lg flex items-center justify-center';
+      case 'md':
+        return 'w-8 h-8 bg-gray-100 text-gray-600 rounded-lg flex items-center justify-center';
+      case 'html':
+        return 'w-8 h-8 bg-orange-100 text-orange-600 rounded-lg flex items-center justify-center';
+      default:
+        return 'w-8 h-8 bg-gray-100 text-gray-600 rounded-lg flex items-center justify-center';
+    }
+  }
+
+  getFileIconPath(filename: string): string {
+    const ext = filename.split('.').pop()?.toLowerCase();
+    switch (ext) {
+      case 'pdf':
+        return 'M4 3h8l4 4v9a2 2 0 01-2 2H4a2 2 0 01-2-2V5a2 2 0 012-2z';
+      case 'txt':
+      case 'md':
+        return 'M4 3h8l4 4v9a2 2 0 01-2 2H4a2 2 0 01-2-2V5a2 2 0 012-2z';
+      case 'docx':
+        return 'M4 3h8l4 4v9a2 2 0 01-2 2H4a2 2 0 01-2-2V5a2 2 0 012-2z';
+      case 'html':
+        return 'M4 3h8l4 4v9a2 2 0 01-2 2H4a2 2 0 01-2-2V5a2 2 0 012-2z';
+      default:
+        return 'M4 3h8l4 4v9a2 2 0 01-2 2H4a2 2 0 01-2-2V5a2 2 0 012-2z';
+    }
+  }
+
+  getStatusClass(status: string): string {
+    switch (status) {
+      case 'indexed':
+        return 'w-2 h-2 bg-green-400 rounded-full';
+      case 'processing':
+        return 'w-2 h-2 bg-yellow-400 rounded-full animate-pulse';
+      case 'error':
+        return 'w-2 h-2 bg-red-400 rounded-full';
+      default:
+        return 'w-2 h-2 bg-gray-400 rounded-full';
+    }
+  }
+
+  formatFileSize(bytes: number): string {
+    if (bytes === 0) return '0 Bytes';
+    const k = 1024;
+    const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+    const i = Math.floor(Math.log(bytes) / Math.log(k));
+    return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+  }
+
+  formatDate(dateString: string): string {
+    return new Date(dateString).toLocaleDateString();
+  }
+}
