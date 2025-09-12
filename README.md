@@ -153,7 +153,7 @@ The system now provides **natural, conversational responses** instead of robotic
 - **PDF**: Full text extraction using PyPDF2
 - **TXT**: Plain text files
 - **DOCX**: Microsoft Word documents (via text extraction)
-- **MD**: Markdown files
+- **MD**: Markdown files (✅ **Tested and Working**)
 - **HTML**: Web content (via text extraction)
 
 ## 🔧 Configuration

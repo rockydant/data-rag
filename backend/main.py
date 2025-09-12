@@ -78,8 +78,15 @@ def extract_text_from_file(file_path: str) -> str:
                 return f"PDF file: {os.path.basename(file_path)} (PDF text extraction not available)"
             except Exception as e:
                 return f"PDF file: {os.path.basename(file_path)} (Error reading PDF: {str(e)})"
+        elif file_path.lower().endswith('.md'):
+            # For Markdown files, read as text
+            try:
+                with open(file_path, 'r', encoding='utf-8') as f:
+                    return f.read()
+            except Exception as e:
+                return f"Markdown file: {os.path.basename(file_path)} (Error reading MD: {str(e)})"
         else:
-            # For text files
+            # For text files and other formats
             with open(file_path, 'r', encoding='utf-8') as f:
                 return f.read()
     except Exception as e:
