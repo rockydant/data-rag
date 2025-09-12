@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<services version="1.0">
+    <container id="default" version="1.0">
+        <search />
+        <document-api />
+        <document-processing />
+    </container>
+    
+    <content id="rag" version="1.0">
+        <redundancy>1</redundancy>
+        <documents>
+            <document type="document" mode="index" />
+        </documents>
+        <nodes>
+            <node distribution-key="0" hostalias="node1" />
+        </nodes>
+    </content>
+</services>

@@ -1,0 +1,43 @@
+schema document {
+    document document {
+        field title type string {
+            indexing: summary | index
+        }
+        
+        field content type string {
+            indexing: summary | index
+        }
+        
+        field document_id type string {
+            indexing: summary | attribute
+        }
+        
+        field chunk_index type int {
+            indexing: summary | attribute
+        }
+        
+        field embedding type tensor<float>(x[384]) {
+            indexing: attribute
+            attribute {
+                distance-metric: euclidean
+            }
+        }
+        
+        field metadata type string {
+            indexing: summary | index
+        }
+    }
+    
+    fieldset default {
+        fields: title, content
+    }
+    
+    rank-profile semantic {
+        first-phase {
+            expression: nativeRank(title, content)
+        }
+        second-phase {
+            expression: closeness(field, embedding)
+        }
+    }
+}

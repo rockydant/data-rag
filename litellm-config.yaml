@@ -1,0 +1,79 @@
+# LiteLLM Configuration for Ollama Integration
+# This file configures LiteLLM to expose OpenAI-compatible endpoints for your local Ollama models
+
+model_list:
+  # Llama 3.1 8B - Fast and efficient for most tasks
+  - model_name: llama3.1:8b
+    litellm_params:
+      model: "ollama/llama3.1:8b"
+      api_base: "http://host.docker.internal:11434"
+      api_key: "ollama"
+    model_info:
+      max_tokens: 4096
+      input_cost_per_token: 0.0
+      output_cost_per_token: 0.0
+
+  # Llama 3 8B - Alternative model
+  - model_name: llama3:8b
+    litellm_params:
+      model: "ollama/llama3:8b"
+      api_base: "http://host.docker.internal:11434"
+      api_key: "ollama"
+    model_info:
+      max_tokens: 4096
+      input_cost_per_token: 0.0
+      output_cost_per_token: 0.0
+
+  # Llama 3.1 70B - High-quality responses (if you have the resources)
+  - model_name: llama3.1:70b
+    litellm_params:
+      model: "ollama/llama3.1:70b"
+      api_base: "http://host.docker.internal:11434"
+      api_key: "ollama"
+    model_info:
+      max_tokens: 4096
+      input_cost_per_token: 0.0
+      output_cost_per_token: 0.0
+
+  # Code Llama - Specialized for coding tasks
+  - model_name: codellama:7b
+    litellm_params:
+      model: "ollama/codellama:7b"
+      api_base: "http://host.docker.internal:11434"
+      api_key: "ollama"
+    model_info:
+      max_tokens: 4096
+      input_cost_per_token: 0.0
+      output_cost_per_token: 0.0
+
+# Optional: Add OpenAI models for comparison (uncomment and add API key)
+# - model_name: gpt-4
+#   litellm_params:
+#     model: "openai/gpt-4"
+#     api_key: "your-openai-api-key"
+#   model_info:
+#     max_tokens: 4096
+#     input_cost_per_token: 0.00003
+#     output_cost_per_token: 0.00006
+
+# - model_name: gpt-3.5-turbo
+#   litellm_params:
+#     model: "openai/gpt-3.5-turbo"
+#     api_key: "your-openai-api-key"
+#   model_info:
+#     max_tokens: 4096
+#     input_cost_per_token: 0.0000015
+#     output_cost_per_token: 0.000002
+
+# General settings
+general_settings:
+  master_key: "your-master-key-here"  # Change this for production
+  database_url: "sqlite:///litellm.db"
+  ui_password: "admin123"  # Change this for production
+  ui_username: "admin"
+
+# Router settings for load balancing
+router_settings:
+  routing_strategy: "simple-shuffle"
+  num_retries: 3
+  timeout: 60

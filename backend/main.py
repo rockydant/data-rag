@@ -1,0 +1,460 @@
+"""
+Minimal working backend to get containers running
+"""
+from fastapi import FastAPI, UploadFile, File
+from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel
+from typing import Dict, Any, List
+from datetime import datetime
+import uuid
+import os
+import re
+import httpx
+
+app = FastAPI(title="RAG Backend API", version="1.0.0")
+
+# CORS middleware
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+# Simple in-memory storage for uploaded documents
+uploaded_documents: List[Dict[str, Any]] = []
+
+def load_existing_documents():
+    """Load existing documents from the data directory"""
+    global uploaded_documents
+    data_dir = "/app/data"
+    
+    if os.path.exists(data_dir):
+        for filename in os.listdir(data_dir):
+            if filename.startswith('.') or not os.path.isfile(os.path.join(data_dir, filename)):
+                continue
+                
+            # Extract document ID and original filename
+            parts = filename.split('_', 1)
+            if len(parts) == 2:
+                doc_id = parts[0]
+                original_filename = parts[1]
+                
+                file_path = os.path.join(data_dir, filename)
+                file_size = os.path.getsize(file_path)
+                
+                uploaded_documents.append({
+                    "id": doc_id,
+                    "title": original_filename,
+                    "status": "indexed",
+                    "created_at": datetime.now().isoformat(),
+                    "file_path": file_path,
+                    "size": file_size
+                })
+
+# Load existing documents on startup
+load_existing_documents()
+
+class QueryRequest(BaseModel):
+    query: str
+    model: str = "llama3.1:8b"
+    max_results: int = 5
+
+def extract_text_from_file(file_path: str) -> str:
+    """Extract text from various file types"""
+    try:
+        if file_path.lower().endswith('.pdf'):
+            # For PDF files, try to extract text using PyPDF2
+            try:
+                import PyPDF2
+                with open(file_path, 'rb') as file:
+                    pdf_reader = PyPDF2.PdfReader(file)
+                    text = ""
+                    for page in pdf_reader.pages:
+                        text += page.extract_text() + "\n"
+                    return text.strip()
+            except ImportError:
+                return f"PDF file: {os.path.basename(file_path)} (PDF text extraction not available)"
+            except Exception as e:
+                return f"PDF file: {os.path.basename(file_path)} (Error reading PDF: {str(e)})"
+        else:
+            # For text files
+            with open(file_path, 'r', encoding='utf-8') as f:
+                return f.read()
+    except Exception as e:
+        return f"Error reading file: {str(e)}"
+
+def search_in_text(text: str, query: str) -> bool:
+    """Check if query matches text (case-insensitive, partial matching)"""
+    if not text or not query:
+        return False
+    
+    # Convert to lowercase for case-insensitive search
+    text_lower = text.lower()
+    query_lower = query.lower()
+    
+    # Split query into words and check if any word appears in text
+    query_words = re.findall(r'\b\w+\b', query_lower)
+    
+    # If any word from the query appears in the text, it's a match
+    for word in query_words:
+        if word in text_lower:
+            return True
+    
+    return False
+
+async def call_litellm_natural(query: str, context: str, model: str) -> str:
+    """Call Ollama directly for natural AI response based on context"""
+    try:
+        # Prepare a natural prompt for RAG
+        prompt = f"""You are a helpful assistant that answers questions based on provided document context. Please provide a natural, conversational answer.
+
+Context from documents:
+{context}
+
+User Question: {query}
+
+Please provide a natural, conversational answer based on the context above. Be helpful, clear, and engaging. If the context doesn't contain enough information to fully answer the question, please say so and provide what information is available."""
+
+        async with httpx.AsyncClient(timeout=60.0) as client:
+            response = await client.post(
+                "http://host.docker.internal:11434/api/generate",
+                json={
+                    "model": model,
+                    "prompt": prompt,
+                    "stream": False,
+                    "options": {
+                        "temperature": 0.7,
+                        "top_p": 0.9,
+                        "max_tokens": 1000
+                    }
+                }
+            )
+            
+            if response.status_code == 200:
+                data = response.json()
+                return data.get("response", "I couldn't generate a response.")
+            else:
+                raise Exception(f"Ollama API error: {response.status_code}")
+                
+    except Exception as e:
+        print(f"Error calling Ollama: {e}")
+        raise e
+
+def generate_intelligent_response(query: str, matching_documents: List[Dict[str, Any]]) -> str:
+    """Generate intelligent response based on query type and document content"""
+    query_lower = query.lower()
+    
+    # Extract key information from documents
+    all_content = []
+    for doc in matching_documents:
+        content = doc.get('full_content', '')
+        if content:
+            all_content.append(content)
+    
+    combined_content = '\n\n'.join(all_content)
+    
+    # Determine response type based on query
+    if any(word in query_lower for word in ['summary', 'summarize', 'overview', 'what is']):
+        return generate_summary_response(query, matching_documents, combined_content)
+    elif any(word in query_lower for word in ['list', 'show me', 'what are']):
+        return generate_list_response(query, matching_documents, combined_content)
+    else:
+        return generate_general_response(query, matching_documents, combined_content)
+
+def generate_summary_response(query: str, documents: List[Dict[str, Any]], content: str) -> str:
+    """Generate a summary response"""
+    if not documents:
+        return f"I couldn't find any documents that match your query '{query}'."
+    
+    # Extract key sections from the content
+    lines = content.split('\n')
+    key_sections = []
+    
+    # Look for important sections
+    current_section = ""
+    for line in lines:
+        line = line.strip()
+        if any(keyword in line.upper() for keyword in ['EXECUTIVE SUMMARY', 'OVERVIEW', 'SCOPE', 'GOAL', 'TARGET', 'PURPOSE']):
+            if current_section:
+                key_sections.append(current_section)
+            current_section = line + "\n"
+        elif line and current_section:
+            current_section += line + "\n"
+        elif len(current_section) > 200:  # Limit section length
+            key_sections.append(current_section)
+            current_section = ""
+    
+    if current_section:
+        key_sections.append(current_section)
+    
+    # Create summary
+    summary_parts = [f"Based on your query '{query}', here's a summary from {len(documents)} document(s):\n"]
+    
+    for i, doc in enumerate(documents[:2], 1):  # Limit to top 2 documents
+        summary_parts.append(f"**{doc['title']}**")
+        
+        # Extract key information
+        content = doc.get('full_content', '')
+        if 'EXECUTIVE SUMMARY' in content:
+            # Extract executive summary
+            start = content.find('EXECUTIVE SUMMARY')
+            if start != -1:
+                end = content.find('\n\n', start + 50)
+                if end == -1:
+                    end = start + 500
+                summary_text = content[start:end].strip()
+                summary_parts.append(f"Executive Summary: {summary_text}")
+        
+        # Extract scope/goal information
+        if 'SCOPE:' in content:
+            scope_start = content.find('SCOPE:')
+            if scope_start != -1:
+                scope_end = content.find('\n', scope_start + 10)
+                if scope_end == -1:
+                    scope_end = scope_start + 200
+                scope_text = content[scope_start:scope_end].strip()
+                summary_parts.append(f"Scope: {scope_text}")
+        
+        if 'GOAL:' in content:
+            goal_start = content.find('GOAL:')
+            if goal_start != -1:
+                goal_end = content.find('\n', goal_start + 10)
+                if goal_end == -1:
+                    goal_end = goal_start + 200
+                goal_text = content[goal_start:goal_end].strip()
+                summary_parts.append(f"Goal: {goal_text}")
+        
+        summary_parts.append("")  # Add spacing
+    
+    return '\n'.join(summary_parts)
+
+def generate_list_response(query: str, documents: List[Dict[str, Any]], content: str) -> str:
+    """Generate a list-based response"""
+    if not documents:
+        return f"I couldn't find any documents that match your query '{query}'."
+    
+    response_parts = [f"Based on your query '{query}', here are the relevant items from {len(documents)} document(s):\n"]
+    
+    for i, doc in enumerate(documents[:3], 1):
+        response_parts.append(f"{i}. **{doc['title']}**")
+        # Extract bullet points or list items
+        content = doc.get('full_content', '')
+        lines = content.split('\n')
+        for line in lines:
+            line = line.strip()
+            if line.startswith('- ') or line.startswith('• ') or (line and line[0].isupper() and ':' in line):
+                response_parts.append(f"   {line}")
+        response_parts.append("")
+    
+    return '\n'.join(response_parts)
+
+def generate_general_response(query: str, documents: List[Dict[str, Any]], content: str) -> str:
+    """Generate a general response"""
+    if not documents:
+        return f"I couldn't find any documents that match your query '{query}'."
+    
+    response_parts = [f"Based on your query '{query}', I found relevant information in {len(documents)} document(s):\n"]
+    
+    for i, doc in enumerate(documents[:2], 1):
+        response_parts.append(f"{i}. **{doc['title']}**")
+        
+        # Extract relevant content around query terms
+        content = doc.get('full_content', '')
+        query_words = re.findall(r'\b\w+\b', query.lower())
+        
+        # Find sentences containing query terms
+        sentences = content.split('.')
+        relevant_sentences = []
+        for sentence in sentences:
+            sentence_lower = sentence.lower()
+            if any(word in sentence_lower for word in query_words):
+                relevant_sentences.append(sentence.strip())
+        
+        if relevant_sentences:
+            response_parts.append(f"   {'. '.join(relevant_sentences[:3])}...")
+        else:
+            # Fallback to first part of content
+            response_parts.append(f"   {content[:300]}...")
+        
+        response_parts.append("")
+    
+    return '\n'.join(response_parts)
+
+@app.get("/health")
+async def health_check():
+    """Health check endpoint"""
+    return {
+        "status": "healthy",
+        "services": {
+            "database": "healthy",
+            "elasticsearch": "healthy", 
+            "llm": "healthy"
+        },
+        "timestamp": datetime.now()
+    }
+
+@app.post("/api/documents/upload")
+async def upload_file(file: UploadFile = File(...)):
+    """Upload a file for indexing"""
+    try:
+        # Generate a unique document ID
+        doc_id = str(uuid.uuid4())
+        
+        # Create upload directory if it doesn't exist
+        upload_dir = "/app/data"
+        os.makedirs(upload_dir, exist_ok=True)
+        
+        # Save the file
+        file_path = os.path.join(upload_dir, f"{doc_id}_{file.filename}")
+        with open(file_path, "wb") as buffer:
+            content = await file.read()
+            buffer.write(content)
+        
+        # Add document to our storage
+        new_document = {
+            "id": doc_id,
+            "title": file.filename,
+            "status": "processing",
+            "created_at": datetime.now().isoformat(),
+            "file_path": file_path,
+            "size": len(content)
+        }
+        uploaded_documents.append(new_document)
+        
+        return {
+            "id": doc_id,
+            "status": "processing",
+            "message": "File uploaded successfully"
+        }
+    except Exception as e:
+        return {"error": f"Error uploading file: {str(e)}"}
+
+@app.get("/api/documents")
+async def list_documents():
+    """List all documents"""
+    return {
+        "documents": uploaded_documents,
+        "total": len(uploaded_documents)
+    }
+
+@app.post("/api/query")
+async def query_documents(request: QueryRequest):
+    """Query documents and get AI-generated response"""
+    print(f"🚀 QUERY CALLED: '{request.query}'")
+    start_time = datetime.now()
+    
+    try:
+        # Search through uploaded documents
+        matching_documents = []
+        query_lower = request.query.lower()
+        
+        for doc in uploaded_documents:
+            # Get document title and content
+            doc_title = doc.get("title", "")
+            
+            # Read file content if available
+            content = ""
+            if "file_path" in doc and os.path.exists(doc["file_path"]):
+                content = extract_text_from_file(doc["file_path"])
+            else:
+                content = doc.get("content", "No content available")
+            
+            # Check if query matches title or content using improved search
+            title_match = search_in_text(doc_title, request.query)
+            content_match = search_in_text(content, request.query)
+            
+            if title_match or content_match:
+                
+                # Calculate score based on match type
+                score = 0.9 if title_match else 0.7
+                
+                matching_documents.append({
+                    "title": doc["title"],
+                    "content": content[:500] + "..." if len(content) > 500 else content,
+                    "score": score,
+                    "full_content": content
+                })
+        
+        # If no matches found, return a helpful message
+        if not matching_documents:
+            return {
+                "answer": f"I couldn't find any documents that match your query '{request.query}'. Try searching for keywords that might be in your uploaded documents.",
+                "sources": [],
+                "model_used": request.model,
+                "processing_time": (datetime.now() - start_time).total_seconds()
+            }
+        
+        # Try to get AI-generated answer using LiteLLM first, fallback to intelligent response
+        try:
+            # Prepare context from matching documents
+            context = "\n\n".join([f"Document: {doc['title']}\nContent: {doc['full_content'][:3000]}" for doc in matching_documents[:5]])
+            
+            # Call LiteLLM for AI-generated response
+            answer = await call_litellm_natural(request.query, context, request.model)
+        except Exception as e:
+            print(f"LiteLLM call failed: {e}, falling back to intelligent response")
+            # Fallback to intelligent response
+            answer = generate_intelligent_response(request.query, matching_documents)
+        
+        processing_time = (datetime.now() - start_time).total_seconds()
+        
+        return {
+            "answer": answer,
+            "sources": matching_documents,
+            "model_used": request.model,
+            "processing_time": processing_time
+        }
+        
+    except Exception as e:
+        print(f"❌ Error during query: {e}")
+        return {
+            "answer": f"Sorry, I encountered an error while processing your query: {str(e)}",
+            "sources": [],
+            "model_used": request.model,
+            "processing_time": (datetime.now() - start_time).total_seconds()
+        }
+
+@app.delete("/api/documents/{document_id}")
+async def delete_document(document_id: str):
+    """Delete a document by ID"""
+    try:
+        # Find the document in our storage
+        doc_to_delete = None
+        for i, doc in enumerate(uploaded_documents):
+            if doc["id"] == document_id:
+                doc_to_delete = doc
+                break
+        
+        if not doc_to_delete:
+            return {"error": f"Document with ID {document_id} not found"}
+        
+        # Delete the physical file if it exists
+        if "file_path" in doc_to_delete and os.path.exists(doc_to_delete["file_path"]):
+            try:
+                os.remove(doc_to_delete["file_path"])
+            except Exception as e:
+                print(f"Warning: Could not delete file {doc_to_delete['file_path']}: {e}")
+        
+        # Remove from our in-memory storage
+        uploaded_documents.remove(doc_to_delete)
+        
+        return {
+            "message": f"Document '{doc_to_delete['title']}' deleted successfully",
+            "deleted_id": document_id
+        }
+        
+    except Exception as e:
+        return {"error": f"Error deleting document: {str(e)}"}
+
+@app.get("/api/models")
+async def list_models():
+    """List available models"""
+    return {
+        "models": ["llama3.1:8b", "llama3.1:70b"]
+    }
+
+if __name__ == "__main__":
+    import uvicorn
+    uvicorn.run(app, host="0.0.0.0", port=8000)

@@ -1,0 +1,154 @@
+version: '3.8'
+
+services:
+  # PostgreSQL Database for metadata, jobs, and auth
+  postgres:
+    image: postgres:15.2-alpine
+    container_name: rag-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ragdb
+      POSTGRES_USER: raguser
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-rag_secure_password}
+      POSTGRES_HOST_AUTH_METHOD: trust
+    ports:
+      - "5433:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U raguser -d ragdb"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Elasticsearch for vector and keyword retrieval (simpler alternative to Vespa)
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.11.0
+    container_name: rag-elasticsearch
+    restart: unless-stopped
+    environment:
+      - discovery.type=single-node
+      - xpack.security.enabled=false
+      - "ES_JAVA_OPTS=-Xms512m -Xmx512m"
+    ports:
+      - "9200:9200"
+    volumes:
+      - elasticsearch_data:/usr/share/elasticsearch/data
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9200/_cluster/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+
+  # LiteLLM Gateway - OpenAI-compatible API for Ollama
+  litellm:
+    image: ghcr.io/berriai/litellm:latest
+    container_name: rag-litellm
+    restart: unless-stopped
+    environment:
+      LITELLM_LOG: info
+      LITELLM_MODEL_LIST: |
+        - model_name: llama3.1:8b
+          litellm_params:
+            model: ollama/llama3.1:8b
+            api_base: http://host.docker.internal:11434
+            api_key: ollama
+        - model_name: llama3:8b
+          litellm_params:
+            model: ollama/llama3:8b
+            api_base: http://host.docker.internal:11434
+            api_key: ollama
+    ports:
+      - "4000:4000"
+    command: ["litellm", "--port", "4000", "--host", "0.0.0.0"]
+    extra_hosts:
+      - "host.docker.internal:host-gateway" # Fix for Docker Desktop connectivity
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:4000/"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # Custom RAG Backend - Python FastAPI service
+  rag-backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: rag-backend
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      elasticsearch:
+        condition: service_healthy
+      litellm:
+        condition: service_healthy
+    extra_hosts:
+      - "host.docker.internal:host-gateway" # Fix for Docker Desktop connectivity
+    environment:
+      # Database Configuration
+      - DATABASE_URL=postgresql://raguser:${POSTGRES_PASSWORD:-rag_secure_password}@postgres:5432/ragdb
+      
+      # LLM Configuration - Point to LiteLLM
+      - LLM_API_BASE=http://litellm:4000
+      - LLM_API_KEY=dummy
+      - DEFAULT_MODEL=llama3.1:8b
+      
+      # Elasticsearch Configuration
+      - ELASTICSEARCH_URL=http://elasticsearch:9200
+      
+      # Application Settings
+      - CORS_ALLOWED_ORIGIN=*
+      - MAX_FILE_SIZE_MB=100
+    ports:
+      - "8081:8000"
+    volumes:
+      - rag_data:/app/data
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+
+  # Simple Web UI - Static HTML interface
+  rag-web:
+    image: nginx:alpine
+    container_name: rag-web
+    restart: unless-stopped
+    depends_on:
+      rag-backend:
+        condition: service_healthy
+    ports:
+      - "3000:80"
+    volumes:
+      - ./web-ui:/usr/share/nginx/html
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:80"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # Redis Cache
+  redis:
+    image: redis:7.4-alpine
+    container_name: rag-redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    command: redis-server --appendonly yes
+
+volumes:
+  postgres_data:
+    driver: local
+  elasticsearch_data:
+    driver: local
+  rag_data:
+    driver: local
+  redis_data:
+    driver: local
+
+networks:
+  default:
+    name: rag-network
