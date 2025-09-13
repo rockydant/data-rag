@@ -23,10 +23,6 @@ import { QueryRequest, QueryResponse } from '../../models/document.model';
             <p class="text-sm text-gray-600">Get intelligent answers from your documents</p>
           </div>
         </div>
-        <div class="flex items-center space-x-2 px-4 py-2 bg-green-50 rounded-full border border-green-200">
-          <div class="w-2 h-2 bg-green-500 rounded-full animate-pulse"></div>
-          <span class="text-sm font-medium text-green-700">AI Ready</span>
-        </div>
       </div>
       
       <form (ngSubmit)="onSubmit()" class="space-y-6 flex-1 flex flex-col">
