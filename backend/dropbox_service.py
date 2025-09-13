@@ -12,6 +12,7 @@ import PyPDF2
 import docx
 import openpyxl
 from io import BytesIO
+from config_database import config_db
 
 class DropboxService:
     """
@@ -31,9 +32,21 @@ class DropboxService:
         return cls._instance
 
     def _setup_dropbox(self):
-        """Initialize Dropbox client with access token"""
+        """Initialize Dropbox client with access token from database or environment"""
         try:
-            # Try to get access token from environment variable
+            # First try to get configuration from database
+            config = config_db.get_dropbox_config()
+            
+            if config and config.get('access_token'):
+                self.access_token = config['access_token']
+                self.dbx = dropbox.Dropbox(self.access_token)
+                # Test the connection
+                account_info = self.dbx.users_get_current_account()
+                self.initialized = True
+                print(f"✅ Dropbox connected as: {account_info.name.display_name}")
+                return
+            
+            # Fallback to environment variable
             self.access_token = os.getenv('DROPBOX_ACCESS_TOKEN')
             
             if self.access_token:
@@ -43,7 +56,7 @@ class DropboxService:
                 self.initialized = True
                 print(f"✅ Dropbox connected as: {account_info.name.display_name}")
             else:
-                print("⚠️ Dropbox access token not found. Set DROPBOX_ACCESS_TOKEN environment variable.")
+                print("⚠️ Dropbox not configured. Please set up Dropbox credentials in settings.")
                 self.initialized = False
                 
         except Exception as e:
@@ -53,9 +66,19 @@ class DropboxService:
     def get_auth_url(self) -> Dict[str, str]:
         """Generate Dropbox OAuth authorization URL"""
         try:
-            # For production, you'd use your app's key and secret
-            app_key = os.getenv('DROPBOX_APP_KEY', 'your_app_key')
-            redirect_uri = os.getenv('DROPBOX_REDIRECT_URI', 'http://localhost:8081/api/dropbox/callback')
+            # Get configuration from database first
+            config = config_db.get_dropbox_config()
+            
+            if config:
+                app_key = config.get('app_key')
+                redirect_uri = config.get('redirect_uri')
+            else:
+                # Fallback to environment variables
+                app_key = os.getenv('DROPBOX_APP_KEY')
+                redirect_uri = os.getenv('DROPBOX_REDIRECT_URI', 'http://localhost:8081/api/dropbox/callback')
+            
+            if not app_key:
+                return {"error": "Dropbox app key not configured. Please set up Dropbox credentials in settings."}
             
             auth_url = f"https://www.dropbox.com/oauth2/authorize?client_id={app_key}&response_type=code&redirect_uri={redirect_uri}"
             
@@ -71,12 +94,21 @@ class DropboxService:
     async def exchange_code_for_token(self, code: str) -> Dict[str, Any]:
         """Exchange authorization code for access token"""
         try:
-            app_key = os.getenv('DROPBOX_APP_KEY')
-            app_secret = os.getenv('DROPBOX_APP_SECRET')
-            redirect_uri = os.getenv('DROPBOX_REDIRECT_URI', 'http://localhost:8081/api/dropbox/callback')
+            # Get configuration from database first
+            config = config_db.get_dropbox_config()
+            
+            if config:
+                app_key = config.get('app_key')
+                app_secret = config.get('app_secret')
+                redirect_uri = config.get('redirect_uri')
+            else:
+                # Fallback to environment variables
+                app_key = os.getenv('DROPBOX_APP_KEY')
+                app_secret = os.getenv('DROPBOX_APP_SECRET')
+                redirect_uri = os.getenv('DROPBOX_REDIRECT_URI', 'http://localhost:8081/api/dropbox/callback')
             
             if not app_key or not app_secret:
-                return {"error": "Dropbox app credentials not configured"}
+                return {"error": "Dropbox app credentials not configured. Please set up Dropbox credentials in settings."}
             
             # Exchange code for token
             token_url = "https://api.dropboxapi.com/oauth2/token"
@@ -104,12 +136,18 @@ class DropboxService:
                         account_info = self.dbx.users_get_current_account()
                         self.initialized = True
                         
+                        # Save tokens to database
+                        config_db.update_dropbox_tokens(
+                            access_token=access_token,
+                            account_name=account_info.name.display_name,
+                            account_email=account_info.email
+                        )
+                        
                         return {
                             "status": "success",
                             "message": "Dropbox authorization successful",
                             "account_name": account_info.name.display_name,
-                            "account_email": account_info.email,
-                            "access_token": access_token  # In production, store this securely
+                            "account_email": account_info.email
                         }
                     else:
                         return {"error": "No access token received from Dropbox"}
@@ -128,9 +166,12 @@ class DropboxService:
         try:
             files = []
             
+            # Convert root path "/" to empty string for Dropbox API
+            api_path = "" if path == "/" else path
+            
             if recursive:
                 # List all files recursively
-                result = self.dbx.files_list_folder(path, recursive=True)
+                result = self.dbx.files_list_folder(api_path, recursive=True)
                 
                 while True:
                     for entry in result.entries:
@@ -151,7 +192,7 @@ class DropboxService:
                     result = self.dbx.files_list_folder_continue(result.cursor)
             else:
                 # List only direct children
-                result = self.dbx.files_list_folder(path)
+                result = self.dbx.files_list_folder(api_path)
                 for entry in result.entries:
                     if isinstance(entry, dropbox.files.FileMetadata):
                         files.append({

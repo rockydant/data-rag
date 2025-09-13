@@ -1,0 +1,229 @@
+"""
+Configuration database module for storing app settings and credentials
+"""
+import os
+import psycopg2
+from psycopg2.extras import RealDictCursor
+from typing import Dict, Any, Optional
+import json
+from datetime import datetime
+
+class ConfigDatabase:
+    """Database manager for application configuration"""
+    
+    def __init__(self):
+        self.connection = None
+        self._connect()
+        self._create_tables()
+    
+    def _connect(self):
+        """Connect to PostgreSQL database"""
+        try:
+            self.connection = psycopg2.connect(
+                host=os.getenv('POSTGRES_HOST', 'localhost'),
+                port=os.getenv('POSTGRES_PORT', '5433'),
+                database=os.getenv('POSTGRES_DB', 'ragdb'),
+                user=os.getenv('POSTGRES_USER', 'raguser'),
+                password=os.getenv('POSTGRES_PASSWORD', 'rag_secure_password')
+            )
+            print("✅ Configuration database connected")
+        except Exception as e:
+            print(f"❌ Failed to connect to configuration database: {e}")
+            self.connection = None
+    
+    def _create_tables(self):
+        """Create configuration tables if they don't exist"""
+        if not self.connection:
+            return
+        
+        try:
+            cursor = self.connection.cursor()
+            
+            # Dropbox configuration table
+            cursor.execute("""
+                CREATE TABLE IF NOT EXISTS dropbox_config (
+                    id SERIAL PRIMARY KEY,
+                    app_key VARCHAR(255) NOT NULL,
+                    app_secret VARCHAR(255) NOT NULL,
+                    redirect_uri VARCHAR(500) NOT NULL,
+                    access_token TEXT,
+                    refresh_token TEXT,
+                    token_expires_at TIMESTAMP,
+                    account_name VARCHAR(255),
+                    account_email VARCHAR(255),
+                    is_active BOOLEAN DEFAULT true,
+                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                )
+            """)
+            
+            # Application settings table
+            cursor.execute("""
+                CREATE TABLE IF NOT EXISTS app_settings (
+                    id SERIAL PRIMARY KEY,
+                    setting_key VARCHAR(255) UNIQUE NOT NULL,
+                    setting_value TEXT,
+                    setting_type VARCHAR(50) DEFAULT 'string',
+                    description TEXT,
+                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                )
+            """)
+            
+            self.connection.commit()
+            cursor.close()
+            print("✅ Configuration tables created/verified")
+            
+        except Exception as e:
+            print(f"❌ Failed to create configuration tables: {e}")
+            if self.connection:
+                self.connection.rollback()
+    
+    def get_dropbox_config(self) -> Optional[Dict[str, Any]]:
+        """Get active Dropbox configuration"""
+        if not self.connection:
+            return None
+        
+        try:
+            cursor = self.connection.cursor(cursor_factory=RealDictCursor)
+            cursor.execute("""
+                SELECT * FROM dropbox_config 
+                WHERE is_active = true 
+                ORDER BY updated_at DESC 
+                LIMIT 1
+            """)
+            result = cursor.fetchone()
+            cursor.close()
+            
+            if result:
+                return dict(result)
+            return None
+            
+        except Exception as e:
+            print(f"❌ Failed to get Dropbox config: {e}")
+            return None
+    
+    def save_dropbox_config(self, config: Dict[str, Any]) -> bool:
+        """Save Dropbox configuration"""
+        if not self.connection:
+            return False
+        
+        try:
+            cursor = self.connection.cursor()
+            
+            # Deactivate existing configs
+            cursor.execute("UPDATE dropbox_config SET is_active = false")
+            
+            # Insert new config
+            cursor.execute("""
+                INSERT INTO dropbox_config (
+                    app_key, app_secret, redirect_uri, access_token, 
+                    refresh_token, token_expires_at, account_name, 
+                    account_email, is_active, updated_at
+                ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+            """, (
+                config.get('app_key'),
+                config.get('app_secret'),
+                config.get('redirect_uri'),
+                config.get('access_token'),
+                config.get('refresh_token'),
+                config.get('token_expires_at'),
+                config.get('account_name'),
+                config.get('account_email'),
+                True,
+                datetime.now()
+            ))
+            
+            self.connection.commit()
+            cursor.close()
+            print("✅ Dropbox configuration saved")
+            return True
+            
+        except Exception as e:
+            print(f"❌ Failed to save Dropbox config: {e}")
+            if self.connection:
+                self.connection.rollback()
+            return False
+    
+    def update_dropbox_tokens(self, access_token: str, refresh_token: str = None, 
+                            expires_at: datetime = None, account_name: str = None, 
+                            account_email: str = None) -> bool:
+        """Update Dropbox tokens for active configuration"""
+        if not self.connection:
+            return False
+        
+        try:
+            cursor = self.connection.cursor()
+            cursor.execute("""
+                UPDATE dropbox_config 
+                SET access_token = %s, refresh_token = %s, token_expires_at = %s,
+                    account_name = %s, account_email = %s, updated_at = %s
+                WHERE is_active = true
+            """, (access_token, refresh_token, expires_at, account_name, account_email, datetime.now()))
+            
+            self.connection.commit()
+            cursor.close()
+            print("✅ Dropbox tokens updated")
+            return True
+            
+        except Exception as e:
+            print(f"❌ Failed to update Dropbox tokens: {e}")
+            if self.connection:
+                self.connection.rollback()
+            return False
+    
+    def get_app_setting(self, key: str) -> Optional[str]:
+        """Get application setting by key"""
+        if not self.connection:
+            return None
+        
+        try:
+            cursor = self.connection.cursor()
+            cursor.execute("SELECT setting_value FROM app_settings WHERE setting_key = %s", (key,))
+            result = cursor.fetchone()
+            cursor.close()
+            
+            return result[0] if result else None
+            
+        except Exception as e:
+            print(f"❌ Failed to get app setting {key}: {e}")
+            return None
+    
+    def set_app_setting(self, key: str, value: str, setting_type: str = 'string', 
+                       description: str = None) -> bool:
+        """Set application setting"""
+        if not self.connection:
+            return False
+        
+        try:
+            cursor = self.connection.cursor()
+            cursor.execute("""
+                INSERT INTO app_settings (setting_key, setting_value, setting_type, description, updated_at)
+                VALUES (%s, %s, %s, %s, %s)
+                ON CONFLICT (setting_key) 
+                DO UPDATE SET 
+                    setting_value = EXCLUDED.setting_value,
+                    setting_type = EXCLUDED.setting_type,
+                    description = EXCLUDED.description,
+                    updated_at = EXCLUDED.updated_at
+            """, (key, value, setting_type, description, datetime.now()))
+            
+            self.connection.commit()
+            cursor.close()
+            print(f"✅ App setting {key} saved")
+            return True
+            
+        except Exception as e:
+            print(f"❌ Failed to set app setting {key}: {e}")
+            if self.connection:
+                self.connection.rollback()
+            return False
+    
+    def close(self):
+        """Close database connection"""
+        if self.connection:
+            self.connection.close()
+            print("✅ Configuration database connection closed")
+
+# Global instance
+config_db = ConfigDatabase()

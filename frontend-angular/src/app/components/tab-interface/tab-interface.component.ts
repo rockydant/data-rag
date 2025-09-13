@@ -4,6 +4,7 @@ import { QueryInterfaceComponent } from '../query-interface/query-interface.comp
 import { DocumentManagerComponent } from '../document-manager/document-manager.component';
 import { LangGraphWorkflowsComponent } from '../langgraph-workflows/langgraph-workflows.component';
 import { DropboxIntegrationComponent } from '../dropbox-integration/dropbox-integration.component';
+import { DropboxSettingsComponent } from '../dropbox-settings/dropbox-settings.component';
 import { InternetSearchComponent } from '../internet-search/internet-search.component';
 import { SystemStatusComponent } from '../system-status/system-status.component';
 
@@ -16,6 +17,7 @@ import { SystemStatusComponent } from '../system-status/system-status.component'
     DocumentManagerComponent,
     LangGraphWorkflowsComponent,
     DropboxIntegrationComponent,
+    DropboxSettingsComponent,
     InternetSearchComponent,
     SystemStatusComponent
   ],
@@ -57,15 +59,23 @@ import { SystemStatusComponent } from '../system-status/system-status.component'
         </div>
 
         <!-- Settings Tab -->
-        <div *ngIf="activeTab === 'settings'" class="grid grid-cols-1 lg:grid-cols-2 gap-8">
-          <!-- Advanced Workflows -->
+        <div *ngIf="activeTab === 'settings'" class="space-y-8">
+          <!-- Dropbox Settings -->
           <div class="bg-white rounded-2xl shadow-lg border border-gray-100 overflow-hidden">
-            <app-langgraph-workflows></app-langgraph-workflows>
+            <app-dropbox-settings></app-dropbox-settings>
           </div>
           
-          <!-- Dropbox Integration -->
-          <div class="bg-white rounded-2xl shadow-lg border border-gray-100 overflow-hidden">
-            <app-dropbox-integration></app-dropbox-integration>
+          <!-- Other Settings -->
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+            <!-- Advanced Workflows -->
+            <div class="bg-white rounded-2xl shadow-lg border border-gray-100 overflow-hidden">
+              <app-langgraph-workflows></app-langgraph-workflows>
+            </div>
+            
+            <!-- Dropbox Integration -->
+            <div class="bg-white rounded-2xl shadow-lg border border-gray-100 overflow-hidden">
+              <app-dropbox-integration></app-dropbox-integration>
+            </div>
           </div>
         </div>
 

@@ -136,6 +136,24 @@ export class ApiService {
     );
   }
 
+  getDropboxConfig(): Observable<any> {
+    return this.http.get(`${this.baseUrl}/api/dropbox/config`).pipe(
+      catchError(this.handleError)
+    );
+  }
+
+  saveDropboxConfig(config: any): Observable<any> {
+    return this.http.post(`${this.baseUrl}/api/dropbox/config`, config).pipe(
+      catchError(this.handleError)
+    );
+  }
+
+  deleteDropboxConfig(): Observable<any> {
+    return this.http.delete(`${this.baseUrl}/api/dropbox/config`).pipe(
+      catchError(this.handleError)
+    );
+  }
+
   listDropboxFiles(path: string = '', recursive: boolean = true): Observable<any> {
     return this.http.post(`${this.baseUrl}/api/dropbox/list-files`, {
       path,

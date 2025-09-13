@@ -70,6 +70,15 @@ except ImportError as e:
     print(f"⚠️ Dropbox service not available: {e}")
     DROPBOX_AVAILABLE = False
 
+# Import Configuration database
+try:
+    from config_database import config_db
+    CONFIG_DB_AVAILABLE = True
+    print("✅ Configuration database imported successfully")
+except ImportError as e:
+    print(f"⚠️ Configuration database not available: {e}")
+    CONFIG_DB_AVAILABLE = False
+
 app = FastAPI(title="RAG Backend API", version="1.0.0")
 
 # CORS middleware
@@ -830,6 +839,81 @@ async def index_dropbox_files_to_elasticsearch(request: dict):
         
     except Exception as e:
         return {"error": f"Error indexing Dropbox files to Elasticsearch: {str(e)}"}
+
+# Dropbox Configuration Management endpoints
+@app.get("/api/dropbox/config")
+async def get_dropbox_config():
+    """Get Dropbox configuration"""
+    if not CONFIG_DB_AVAILABLE:
+        return {"error": "Configuration database not available"}
+    
+    try:
+        config = config_db.get_dropbox_config()
+        if config:
+            # Don't return sensitive data
+            return {
+                "app_key": config.get('app_key', ''),
+                "redirect_uri": config.get('redirect_uri', ''),
+                "account_name": config.get('account_name', ''),
+                "account_email": config.get('account_email', ''),
+                "is_active": config.get('is_active', False),
+                "updated_at": config.get('updated_at', '')
+            }
+        else:
+            return {"message": "No Dropbox configuration found"}
+    except Exception as e:
+        return {"error": f"Error getting Dropbox config: {str(e)}"}
+
+@app.post("/api/dropbox/config")
+async def save_dropbox_config(request: dict):
+    """Save Dropbox configuration"""
+    if not CONFIG_DB_AVAILABLE:
+        return {"error": "Configuration database not available"}
+    
+    try:
+        app_key = request.get("app_key", "").strip()
+        app_secret = request.get("app_secret", "").strip()
+        redirect_uri = request.get("redirect_uri", "http://localhost:8081/api/dropbox/callback").strip()
+        
+        if not app_key or not app_secret:
+            return {"error": "App key and app secret are required"}
+        
+        config = {
+            "app_key": app_key,
+            "app_secret": app_secret,
+            "redirect_uri": redirect_uri
+        }
+        
+        success = config_db.save_dropbox_config(config)
+        
+        if success:
+            return {"message": "Dropbox configuration saved successfully"}
+        else:
+            return {"error": "Failed to save Dropbox configuration"}
+            
+    except Exception as e:
+        return {"error": f"Error saving Dropbox config: {str(e)}"}
+
+@app.delete("/api/dropbox/config")
+async def delete_dropbox_config():
+    """Delete Dropbox configuration and disconnect"""
+    if not CONFIG_DB_AVAILABLE:
+        return {"error": "Configuration database not available"}
+    
+    try:
+        # Deactivate current configuration
+        config_db.update_dropbox_tokens("", "", None, "", "")
+        
+        # Reset Dropbox service
+        if DROPBOX_AVAILABLE:
+            dropbox_service.initialized = False
+            dropbox_service.access_token = None
+            dropbox_service.dbx = None
+        
+        return {"message": "Dropbox configuration deleted and disconnected"}
+        
+    except Exception as e:
+        return {"error": f"Error deleting Dropbox config: {str(e)}"}
 
 # Chat endpoints
 @app.post("/api/chat/threads")
