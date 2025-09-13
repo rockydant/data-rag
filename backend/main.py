@@ -42,6 +42,15 @@ except ImportError as e:
     print(f"⚠️ Advanced processing service not available: {e}")
     ADVANCED_PROCESSING_AVAILABLE = False
 
+# Import Internet Search service
+try:
+    from internet_search_service import internet_search_service
+    INTERNET_SEARCH_AVAILABLE = True
+    print("✅ Internet Search service imported successfully")
+except ImportError as e:
+    print(f"⚠️ Internet Search service not available: {e}")
+    INTERNET_SEARCH_AVAILABLE = False
+
 app = FastAPI(title="RAG Backend API", version="1.0.0")
 
 # CORS middleware
@@ -359,6 +368,7 @@ async def health_check():
     langchain_status = "healthy" if (LANGCHAIN_AVAILABLE and langchain_service.initialized) else "unavailable"
     chat_status = "healthy" if CHAT_AVAILABLE else "unavailable"
     processing_status = "healthy" if ADVANCED_PROCESSING_AVAILABLE else "unavailable"
+    internet_search_status = "healthy" if INTERNET_SEARCH_AVAILABLE else "unavailable"
     
     return {
         "status": "healthy",
@@ -368,12 +378,14 @@ async def health_check():
             "llm": "healthy",
             "langchain": langchain_status,
             "chat": chat_status,
-            "advanced_processing": processing_status
+            "advanced_processing": processing_status,
+            "internet_search": internet_search_status
         },
         "timestamp": datetime.now(),
         "langchain_enabled": LANGCHAIN_AVAILABLE and langchain_service.initialized,
         "chat_enabled": CHAT_AVAILABLE,
-        "advanced_processing_enabled": ADVANCED_PROCESSING_AVAILABLE
+        "advanced_processing_enabled": ADVANCED_PROCESSING_AVAILABLE,
+        "internet_search_enabled": INTERNET_SEARCH_AVAILABLE
     }
 
 @app.get("/api/langchain/status")
@@ -509,6 +521,125 @@ async def advanced_search(request: dict):
             "error": f"Error in advanced search: {str(e)}",
             "processing_time": time.time() - start_time
         }
+
+# Internet Search endpoints
+@app.post("/api/internet/search")
+async def search_internet(request: dict):
+    """Search the internet for information"""
+    if not INTERNET_SEARCH_AVAILABLE:
+        return {"error": "Internet Search service not available"}
+    
+    try:
+        query = request.get("query", "")
+        num_results = request.get("num_results", 10)
+        search_engine = request.get("search_engine", "duckduckgo")
+        
+        if not query:
+            return {"error": "Query is required"}
+        
+        start_time = time.time()
+        results = await internet_search_service.search_web(query, num_results, search_engine)
+        
+        return {
+            "query": query,
+            "results": results,
+            "total_results": len(results),
+            "search_engine": search_engine,
+            "processing_time": time.time() - start_time,
+            "timestamp": datetime.now().isoformat()
+        }
+        
+    except Exception as e:
+        return {"error": f"Error in internet search: {str(e)}"}
+
+@app.post("/api/internet/extract")
+async def extract_web_content(request: dict):
+    """Extract content from a web page"""
+    if not INTERNET_SEARCH_AVAILABLE:
+        return {"error": "Internet Search service not available"}
+    
+    try:
+        url = request.get("url", "")
+        
+        if not url:
+            return {"error": "URL is required"}
+        
+        start_time = time.time()
+        content = await internet_search_service.extract_web_content(url)
+        content["processing_time"] = time.time() - start_time
+        
+        return content
+        
+    except Exception as e:
+        return {"error": f"Error extracting web content: {str(e)}"}
+
+@app.post("/api/internet/hybrid")
+async def hybrid_internet_search(request: dict):
+    """Combine local document search with internet search"""
+    if not INTERNET_SEARCH_AVAILABLE or not LANGCHAIN_AVAILABLE:
+        return {"error": "Internet Search or LangChain service not available"}
+    
+    try:
+        query = request.get("query", "")
+        num_web_results = request.get("num_web_results", 5)
+        num_local_results = request.get("num_local_results", 5)
+        local_weight = request.get("local_weight", 0.7)
+        web_weight = request.get("web_weight", 0.3)
+        search_engine = request.get("search_engine", "duckduckgo")
+        
+        if not query:
+            return {"error": "Query is required"}
+        
+        start_time = time.time()
+        
+        # Get local results
+        local_results = langchain_service.query_documents(query, "semantic", {})
+        local_docs = local_results.get("documents", [])[:num_local_results]
+        
+        # Get web results
+        web_results = await internet_search_service.search_web(query, num_web_results, search_engine)
+        
+        # Combine results
+        hybrid_results = await internet_search_service.hybrid_search(
+            query, local_docs, web_results, local_weight, web_weight
+        )
+        
+        hybrid_results["processing_time"] = time.time() - start_time
+        
+        return hybrid_results
+        
+    except Exception as e:
+        return {"error": f"Error in hybrid internet search: {str(e)}"}
+
+@app.get("/api/internet/suggestions")
+async def get_search_suggestions(query: str = ""):
+    """Get search suggestions for a query"""
+    if not INTERNET_SEARCH_AVAILABLE:
+        return {"error": "Internet Search service not available"}
+    
+    try:
+        suggestions = await internet_search_service.get_search_suggestions(query)
+        return {
+            "query": query,
+            "suggestions": suggestions,
+            "timestamp": datetime.now().isoformat()
+        }
+        
+    except Exception as e:
+        return {"error": f"Error getting search suggestions: {str(e)}"}
+
+@app.get("/api/internet/status")
+async def get_internet_search_status():
+    """Get internet search service status"""
+    if not INTERNET_SEARCH_AVAILABLE:
+        return {"error": "Internet Search service not available"}
+    
+    try:
+        status = internet_search_service.get_service_status()
+        return status
+        
+    except Exception as e:
+        return {"error": f"Error getting internet search status: {str(e)}"}
 
 # Chat endpoints
 @app.post("/api/chat/threads")

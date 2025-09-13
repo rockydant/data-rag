@@ -125,6 +125,27 @@ import { SystemStatus } from '../../models/document.model';
             </span>
           </div>
         </div>
+
+        <!-- Internet Search -->
+        <div class="flex items-center justify-between py-2">
+          <div class="flex items-center space-x-3">
+            <div class="w-8 h-8 bg-green-100 rounded-lg flex items-center justify-center">
+              <svg class="w-4 h-4 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 01-9 9m9-9a9 9 0 00-9-9m9 9H3m9 9v-9m0-9v9"></path>
+              </svg>
+            </div>
+            <div>
+              <p class="text-sm font-medium text-gray-900">Internet Search</p>
+              <p class="text-xs text-gray-500">Web Search & Hybrid</p>
+            </div>
+          </div>
+          <div class="flex items-center space-x-2">
+            <div [ngClass]="getStatusClass(systemStatus?.internetSearch)"></div>
+            <span class="text-sm" [ngClass]="getStatusTextClass(systemStatus?.internetSearch)">
+              {{ systemStatus?.internetSearch ? 'Online' : 'Offline' }}
+            </span>
+          </div>
+        </div>
       </div>
 
       <!-- Last Updated -->

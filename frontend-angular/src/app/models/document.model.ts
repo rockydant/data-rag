@@ -40,4 +40,5 @@ export interface SystemStatus {
   elasticsearch: boolean;
   database: boolean;
   langchain: boolean;
+  internetSearch: boolean;
 }

@@ -32,3 +32,10 @@ tabula-py==2.8.2
 pandas==2.1.4
 openpyxl==3.1.2
 python-docx==1.1.0
+
+# Internet Search Integration
+requests==2.31.0
+beautifulsoup4==4.12.2
+lxml[html_clean]==4.9.3
+googlesearch-python==1.2.3
+duckduckgo-search==3.9.6

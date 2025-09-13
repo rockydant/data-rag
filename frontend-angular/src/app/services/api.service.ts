@@ -58,7 +58,8 @@ export class ApiService {
           litellm: response.services?.llm === 'healthy',
           elasticsearch: response.services?.elasticsearch === 'healthy',
           database: response.services?.database === 'healthy',
-          langchain: response.services?.langchain === 'healthy'
+          langchain: response.services?.langchain === 'healthy',
+          internetSearch: response.services?.internet_search === 'healthy'
         };
         console.log('Mapped status:', status);
         return status;
@@ -71,6 +72,51 @@ export class ApiService {
   getModels(): Observable<string[]> {
     return this.http.get<{models: string[]}>(`${this.baseUrl}/api/models`).pipe(
       map(response => response.models),
+      catchError(this.handleError)
+    );
+  }
+
+  // Internet Search endpoints
+  searchInternet(query: string, numResults: number = 10, searchEngine: string = 'duckduckgo'): Observable<any> {
+    return this.http.post(`${this.baseUrl}/api/internet/search`, {
+      query,
+      num_results: numResults,
+      search_engine: searchEngine
+    }).pipe(
+      catchError(this.handleError)
+    );
+  }
+
+  extractWebContent(url: string): Observable<any> {
+    return this.http.post(`${this.baseUrl}/api/internet/extract`, { url }).pipe(
+      catchError(this.handleError)
+    );
+  }
+
+  hybridInternetSearch(query: string, numWebResults: number = 5, numLocalResults: number = 5, 
+                      localWeight: number = 0.7, webWeight: number = 0.3, searchEngine: string = 'duckduckgo'): Observable<any> {
+    return this.http.post(`${this.baseUrl}/api/internet/hybrid`, {
+      query,
+      num_web_results: numWebResults,
+      num_local_results: numLocalResults,
+      local_weight: localWeight,
+      web_weight: webWeight,
+      search_engine: searchEngine
+    }).pipe(
+      catchError(this.handleError)
+    );
+  }
+
+  getSearchSuggestions(query: string): Observable<any> {
+    return this.http.get(`${this.baseUrl}/api/internet/suggestions`, {
+      params: { query }
+    }).pipe(
+      catchError(this.handleError)
+    );
+  }
+
+  getInternetSearchStatus(): Observable<any> {
+    return this.http.get(`${this.baseUrl}/api/internet/status`).pipe(
       catchError(this.handleError)
     );
   }

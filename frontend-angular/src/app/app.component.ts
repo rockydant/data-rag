@@ -5,6 +5,7 @@ import { HeaderComponent } from './components/header/header.component';
 import { QueryInterfaceComponent } from './components/query-interface/query-interface.component';
 import { DocumentManagerComponent } from './components/document-manager/document-manager.component';
 import { SystemStatusComponent } from './components/system-status/system-status.component';
+import { InternetSearchComponent } from './components/internet-search/internet-search.component';
 
 @Component({
   selector: 'app-root',
@@ -15,7 +16,8 @@ import { SystemStatusComponent } from './components/system-status/system-status.
     HeaderComponent,
     QueryInterfaceComponent,
     DocumentManagerComponent,
-    SystemStatusComponent
+    SystemStatusComponent,
+    InternetSearchComponent
   ],
   template: `
     <div class="min-h-screen bg-gradient-to-br from-gray-50 to-gray-100">
@@ -31,6 +33,7 @@ import { SystemStatusComponent } from './components/system-status/system-status.
           <!-- Sidebar -->
           <div class="space-y-6">
             <app-document-manager></app-document-manager>
+            <app-internet-search></app-internet-search>
             <app-system-status></app-system-status>
           </div>
         </div>
