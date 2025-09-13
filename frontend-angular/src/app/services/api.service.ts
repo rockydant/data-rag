@@ -180,10 +180,21 @@ export class ApiService {
     );
   }
 
-  indexDropboxFilesToElasticsearch(path: string = '', maxFiles: number = 100): Observable<any> {
+  indexDropboxFilesToElasticsearch(path: string = '', maxFiles: number = 100, batchSize: number = 10, fileTypes: string[] = ['pdf', 'docx', 'txt', 'md', 'html', 'csv', 'json', 'xml']): Observable<any> {
     return this.http.post(`${this.baseUrl}/api/dropbox/index-to-elasticsearch`, {
       path,
-      max_files: maxFiles
+      max_files: maxFiles,
+      batch_size: batchSize,
+      file_types: fileTypes
+    }).pipe(
+      catchError(this.handleError)
+    );
+  }
+
+  indexDropboxBatch(filePaths: string[], batchId: number): Observable<any> {
+    return this.http.post(`${this.baseUrl}/api/dropbox/index-batch`, {
+      file_paths: filePaths,
+      batch_id: batchId
     }).pipe(
       catchError(this.handleError)
     );

@@ -787,58 +787,40 @@ async def scan_and_index_dropbox_files(request: dict):
 
 @app.post("/api/dropbox/index-to-elasticsearch")
 async def index_dropbox_files_to_elasticsearch(request: dict):
-    """Index Dropbox files to Elasticsearch"""
+    """Index Dropbox files to Elasticsearch with batch processing"""
     if not DROPBOX_AVAILABLE:
         return {"error": "Dropbox service not available"}
     
     try:
         path = request.get("path", "")
         max_files = request.get("max_files", 100)
+        batch_size = request.get("batch_size", 10)
+        file_types = request.get("file_types", ["pdf", "docx", "txt", "md", "html", "csv", "json", "xml"])
         
-        # First scan and index files
-        scan_result = await dropbox_service.scan_and_index_files(path, max_files)
-        if "error" in scan_result:
-            return scan_result
-        
-        # Index files to Elasticsearch
-        indexed_count = 0
-        errors = []
-        
-        for file_data in scan_result.get("files", []):
-            try:
-                # Prepare document for Elasticsearch
-                doc = {
-                    "id": file_data["id"],
-                    "title": file_data["name"],
-                    "content": file_data["content"],
-                    "source": "dropbox",
-                    "file_type": file_data["file_type"],
-                    "path": file_data["path"],
-                    "size": file_data["size"],
-                    "modified": file_data["modified"],
-                    "content_hash": file_data["content_hash"],
-                    "word_count": file_data["word_count"],
-                    "indexed_at": file_data["indexed_at"]
-                }
-                
-                # Index to Elasticsearch
-                es.index(index="documents", id=f"dropbox_{file_data['id']}", body=doc)
-                indexed_count += 1
-                
-            except Exception as e:
-                errors.append(f"Error indexing {file_data['name']}: {str(e)}")
-        
-        return {
-            "message": f"Successfully indexed {indexed_count} files from Dropbox",
-            "total_files": scan_result.get("total_files", 0),
-            "indexed_files": indexed_count,
-            "errors": errors,
-            "scan_errors": scan_result.get("errors", []),
-            "timestamp": datetime.now().isoformat()
-        }
+        # Use batch processing for better performance
+        result = await dropbox_service.index_files_to_elasticsearch_batch(
+            path, max_files, batch_size, file_types
+        )
+        return result
         
     except Exception as e:
         return {"error": f"Error indexing Dropbox files to Elasticsearch: {str(e)}"}
+
+@app.post("/api/dropbox/index-batch")
+async def index_dropbox_batch(request: dict):
+    """Index a specific batch of Dropbox files"""
+    if not DROPBOX_AVAILABLE:
+        return {"error": "Dropbox service not available"}
+    
+    try:
+        file_paths = request.get("file_paths", [])
+        batch_id = request.get("batch_id", 0)
+        
+        result = await dropbox_service.index_batch_files(file_paths, batch_id)
+        return result
+        
+    except Exception as e:
+        return {"error": f"Error indexing batch: {str(e)}"}
 
 # Dropbox Configuration Management endpoints
 @app.get("/api/dropbox/config")

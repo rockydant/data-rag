@@ -121,23 +121,25 @@ import { ModalComponent } from '../modal/modal.component';
         <!-- File List -->
         <div *ngIf="files.length > 0" class="space-y-4">
           <div class="flex items-center justify-between">
-            <h3 class="text-sm font-medium text-gray-900">Files Found ({{ files.length }})</h3>
+            <div>
+              <h3 class="text-sm font-medium text-gray-900">Files Found ({{ files.length }})</h3>
+              <p class="text-xs text-gray-500">{{ filteredFiles.length }} supported files for indexing</p>
+            </div>
             <button
               (click)="indexAllFiles()"
-              [disabled]="isIndexing"
+              [disabled]="isIndexing || filteredFiles.length === 0"
               class="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-green-500 disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              {{ isIndexing ? 'Indexing...' : 'Index All Files' }}
+              {{ isIndexing ? 'Indexing...' : 'Index Supported Files' }}
             </button>
           </div>
           
           <div class="max-h-64 overflow-y-auto space-y-2">
-            <div *ngFor="let file of files" class="flex items-center justify-between p-3 bg-white border border-gray-200 rounded-lg">
+            <div *ngFor="let file of files" class="flex items-center justify-between p-3 bg-white border border-gray-200 rounded-lg" 
+                 [ngClass]="{'opacity-60': !filteredFiles.includes(file)}">
               <div class="flex items-center space-x-3">
-                <div class="w-6 h-6 bg-gray-100 rounded flex items-center justify-center">
-                  <svg class="w-3 h-3 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
-                  </svg>
+                <div class="w-6 h-6 bg-gray-100 rounded flex items-center justify-center text-sm">
+                  {{ getFileTypeIcon(file.name.split('.').pop() || '') }}
                 </div>
                 <div>
                   <p class="text-sm font-medium text-gray-900">{{ file.name }}</p>
@@ -145,8 +147,12 @@ import { ModalComponent } from '../modal/modal.component';
                 </div>
               </div>
               <div class="flex items-center space-x-2">
-                <span class="px-2 py-1 text-xs bg-gray-100 text-gray-600 rounded">{{ file.file_type?.toUpperCase() }}</span>
+                <span class="px-2 py-1 text-xs rounded" 
+                      [ngClass]="filteredFiles.includes(file) ? 'bg-green-100 text-green-600' : 'bg-gray-100 text-gray-500'">
+                  {{ filteredFiles.includes(file) ? 'SUPPORTED' : 'SKIPPED' }}
+                </span>
                 <button
+                  *ngIf="filteredFiles.includes(file)"
                   (click)="indexFile(file)"
                   [disabled]="isIndexing"
                   class="px-3 py-1 text-xs bg-blue-100 text-blue-600 rounded hover:bg-blue-200 disabled:opacity-50"
@@ -167,7 +173,7 @@ import { ModalComponent } from '../modal/modal.component';
               </svg>
             </div>
             <div class="flex-1">
-              <h3 class="text-sm font-medium text-blue-800">Indexing Files</h3>
+              <h3 class="text-sm font-medium text-blue-800">Batch Processing Files</h3>
               <p class="text-xs text-blue-700">{{ indexingStatus }}</p>
             </div>
             <div class="text-sm font-medium text-blue-800">
@@ -175,18 +181,37 @@ import { ModalComponent } from '../modal/modal.component';
             </div>
           </div>
           
-          <!-- Progress Bar -->
-          <div class="w-full bg-blue-200 rounded-full h-2 mb-2">
-            <div 
-              class="bg-blue-600 h-2 rounded-full transition-all duration-300 ease-out"
-              [style.width.%]="indexingProgress">
+          <!-- Overall Progress Bar -->
+          <div class="mb-3">
+            <div class="flex justify-between text-xs text-blue-700 mb-1">
+              <span>Overall Progress</span>
+              <span>{{ indexingProgress | number:'1.0-0' }}%</span>
+            </div>
+            <div class="w-full bg-blue-200 rounded-full h-2">
+              <div 
+                class="bg-blue-600 h-2 rounded-full transition-all duration-300 ease-out"
+                [style.width.%]="indexingProgress">
+              </div>
             </div>
           </div>
           
-          <!-- Progress Percentage -->
-          <div class="flex justify-between text-xs text-blue-700">
-            <span>Progress</span>
-            <span>{{ indexingProgress | number:'1.0-0' }}%</span>
+          <!-- Batch Progress -->
+          <div *ngIf="isBatchProcessing" class="mb-3">
+            <div class="flex justify-between text-xs text-blue-700 mb-1">
+              <span>Batch {{ currentBatch }} / {{ totalBatches }}</span>
+              <span>{{ batchProgress | number:'1.0-0' }}%</span>
+            </div>
+            <div class="w-full bg-blue-100 rounded-full h-1.5">
+              <div 
+                class="bg-blue-500 h-1.5 rounded-full transition-all duration-200 ease-out"
+                [style.width.%]="batchProgress">
+              </div>
+            </div>
+          </div>
+          
+          <!-- File Type Info -->
+          <div class="text-xs text-blue-600 bg-blue-100 rounded px-2 py-1 inline-block">
+            📄 Processing: PDF, DOCX, TXT, MD, HTML, CSV, JSON, XML files only
           </div>
         </div>
 
@@ -269,6 +294,17 @@ export class DropboxIntegrationComponent implements OnInit {
   totalFilesToIndex: number = 0;
   indexedFilesCount: number = 0;
   
+  // Batch processing
+  currentBatch: number = 0;
+  totalBatches: number = 0;
+  batchSize: number = 10; // Process 10 files at a time
+  isBatchProcessing: boolean = false;
+  batchProgress: number = 0;
+  
+  // File filtering
+  supportedFileTypes: string[] = ['pdf', 'docx', 'txt', 'md', 'html', 'csv', 'json', 'xml'];
+  filteredFiles: any[] = [];
+  
   // Modal state
   showAuthModal: boolean = false;
   showIndexModal: boolean = false;
@@ -314,6 +350,7 @@ export class DropboxIntegrationComponent implements OnInit {
     this.isLoading = true;
     this.error = '';
     this.files = [];
+    this.filteredFiles = [];
     
     try {
       console.log('Calling API with path:', this.folderPath);
@@ -322,13 +359,16 @@ export class DropboxIntegrationComponent implements OnInit {
       
       if (result && result.files) {
         this.files = result.files;
-        console.log('Files loaded:', this.files.length);
+        this.filteredFiles = this.filterSupportedFiles(this.files);
+        console.log('Total files loaded:', this.files.length);
+        console.log('Supported files for indexing:', this.filteredFiles.length);
       } else if (result && result.error) {
         this.error = result.error;
         console.error('Dropbox API error:', result.error);
       } else {
         console.log('No files found or unexpected response format:', result);
         this.files = [];
+        this.filteredFiles = [];
       }
     } catch (error) {
       console.error('Error listing files:', error);
@@ -367,67 +407,56 @@ export class DropboxIntegrationComponent implements OnInit {
 
   async indexAllFiles() {
     this.isIndexing = true;
+    this.isBatchProcessing = true;
     this.error = '';
     this.indexingResults = null;
     this.indexingProgress = 0;
     this.indexedFilesCount = 0;
-    this.totalFilesToIndex = Math.min(this.files.length, this.maxFiles);
-    this.indexingStatus = 'Starting indexing process...';
+    this.currentBatch = 0;
+    this.batchProgress = 0;
+    
+    // Use filtered files instead of all files
+    const filesToProcess = this.filteredFiles.slice(0, this.maxFiles);
+    this.totalFilesToIndex = filesToProcess.length;
+    this.totalBatches = Math.ceil(filesToProcess.length / this.batchSize);
+    
+    this.indexingStatus = `Starting batch processing: ${this.totalFilesToIndex} supported files in ${this.totalBatches} batches...`;
     
     try {
-      // Simulate progress updates since the API doesn't provide real-time progress
-      this.simulateProgress();
+      // Call the backend batch processing API
+      const result = await this.apiService.indexDropboxFilesToElasticsearch(
+        this.folderPath, 
+        this.maxFiles, 
+        this.batchSize, 
+        this.supportedFileTypes
+      ).toPromise();
       
-      const result = await this.apiService.indexDropboxFilesToElasticsearch(this.folderPath, this.maxFiles).toPromise();
       this.indexingResults = result;
       
       // Complete the progress
       this.indexingProgress = 100;
       this.indexedFilesCount = this.totalFilesToIndex;
-      this.indexingStatus = 'Indexing completed successfully!';
+      this.indexingStatus = 'Batch indexing completed successfully!';
       
       if (result.error) {
         this.error = result.error;
-        this.indexingStatus = 'Indexing completed with errors';
+        this.indexingStatus = 'Batch indexing completed with errors';
       }
+      
     } catch (error) {
-      console.error('Error indexing files:', error);
-      this.error = 'Failed to index files to Elasticsearch';
-      this.indexingStatus = 'Indexing failed';
+      console.error('Error in batch indexing:', error);
+      this.error = 'Failed to complete batch indexing';
+      this.indexingStatus = 'Batch indexing failed';
     } finally {
+      this.isBatchProcessing = false;
       // Keep the progress bar visible for a moment to show completion
       setTimeout(() => {
         this.isIndexing = false;
-      }, 2000);
+      }, 3000);
     }
   }
 
-  private simulateProgress() {
-    const totalSteps = 20;
-    let currentStep = 0;
-    
-    const progressInterval = setInterval(() => {
-      if (currentStep >= totalSteps || !this.isIndexing) {
-        clearInterval(progressInterval);
-        return;
-      }
-      
-      currentStep++;
-      this.indexingProgress = Math.min((currentStep / totalSteps) * 90, 90); // Cap at 90% until completion
-      this.indexedFilesCount = Math.floor((this.indexingProgress / 100) * this.totalFilesToIndex);
-      
-      // Update status messages
-      if (this.indexingProgress < 30) {
-        this.indexingStatus = 'Preparing files for indexing...';
-      } else if (this.indexingProgress < 60) {
-        this.indexingStatus = 'Processing file content...';
-      } else if (this.indexingProgress < 90) {
-        this.indexingStatus = 'Creating search indexes...';
-      } else {
-        this.indexingStatus = 'Finalizing indexing...';
-      }
-    }, 200); // Update every 200ms
-  }
+
 
   async indexFile(file: any) {
     // For individual file indexing, we'd need a separate endpoint
@@ -442,6 +471,28 @@ export class DropboxIntegrationComponent implements OnInit {
     const sizes = ['Bytes', 'KB', 'MB', 'GB'];
     const i = Math.floor(Math.log(bytes) / Math.log(k));
     return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+  }
+
+  filterSupportedFiles(files: any[]): any[] {
+    return files.filter(file => {
+      const extension = file.name.split('.').pop()?.toLowerCase();
+      return extension && this.supportedFileTypes.includes(extension);
+    });
+  }
+
+  getFileTypeIcon(fileType: string): string {
+    const type = fileType?.toLowerCase();
+    switch (type) {
+      case 'pdf': return '📄';
+      case 'docx': return '📝';
+      case 'txt': return '📄';
+      case 'md': return '📝';
+      case 'html': return '🌐';
+      case 'csv': return '📊';
+      case 'json': return '🔧';
+      case 'xml': return '🔧';
+      default: return '📄';
+    }
   }
 
   onModalConfirm() {
@@ -464,3 +515,4 @@ export class DropboxIntegrationComponent implements OnInit {
     this.selectedFile = null;
   }
 }
+

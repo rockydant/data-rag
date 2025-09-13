@@ -3,6 +3,7 @@ import asyncio
 import httpx
 import json
 import tempfile
+import hashlib
 from typing import List, Dict, Any, Optional
 from datetime import datetime
 from pathlib import Path
@@ -406,5 +407,181 @@ class DropboxService:
             "initialized": self.initialized,
             "timestamp": datetime.now().isoformat()
         }
+
+    async def index_files_to_elasticsearch_batch(self, folder_path: str = "/", max_files: int = 100, 
+                                                batch_size: int = 10, file_types: list = None) -> Dict[str, Any]:
+        """Index Dropbox files to Elasticsearch with batch processing and file filtering"""
+        if not self.initialized:
+            return {"error": "Dropbox not initialized"}
+        
+        if file_types is None:
+            file_types = ["pdf", "docx", "txt", "md", "html", "csv", "json", "xml"]
+        
+        try:
+            # First scan and index files
+            scan_result = await self.scan_and_index_files(folder_path, max_files)
+            if "error" in scan_result:
+                return scan_result
+            
+            # Filter files by supported types
+            all_files = scan_result.get("files", [])
+            filtered_files = [f for f in all_files if f.get("file_type", "").lower() in file_types]
+            
+            # Process in batches
+            total_batches = (len(filtered_files) + batch_size - 1) // batch_size
+            indexed_count = 0
+            errors = []
+            
+            for batch_num in range(total_batches):
+                start_idx = batch_num * batch_size
+                end_idx = min(start_idx + batch_size, len(filtered_files))
+                batch_files = filtered_files[start_idx:end_idx]
+                
+                # Process batch
+                batch_result = await self._process_batch_async(batch_files, batch_num + 1)
+                indexed_count += batch_result["indexed"]
+                errors.extend(batch_result["errors"])
+                
+                # Add delay between batches to prevent system overload
+                if batch_num < total_batches - 1:
+                    await asyncio.sleep(1)  # 1 second delay between batches
+            
+            return {
+                "message": f"Successfully indexed {indexed_count} files from Dropbox in {total_batches} batches",
+                "total_files": len(all_files),
+                "filtered_files": len(filtered_files),
+                "indexed_files": indexed_count,
+                "total_batches": total_batches,
+                "batch_size": batch_size,
+                "supported_types": file_types,
+                "errors": errors,
+                "scan_errors": scan_result.get("errors", []),
+                "timestamp": datetime.now().isoformat()
+            }
+            
+        except Exception as e:
+            return {"error": f"Error in batch indexing: {str(e)}"}
+
+    async def _process_batch_async(self, batch_files: list, batch_num: int) -> Dict[str, Any]:
+        """Process a batch of files asynchronously"""
+        indexed_count = 0
+        errors = []
+        
+        # Process files in parallel within the batch
+        tasks = []
+        for file_data in batch_files:
+            task = self._index_single_file_async(file_data)
+            tasks.append(task)
+        
+        # Wait for all files in the batch to complete
+        results = await asyncio.gather(*tasks, return_exceptions=True)
+        
+        for i, result in enumerate(results):
+            if isinstance(result, Exception):
+                errors.append(f"Error indexing {batch_files[i]['name']}: {str(result)}")
+            elif result.get("success"):
+                indexed_count += 1
+            else:
+                errors.append(f"Failed to index {batch_files[i]['name']}: {result.get('error', 'Unknown error')}")
+        
+        return {
+            "batch_num": batch_num,
+            "indexed": indexed_count,
+            "errors": errors
+        }
+
+    async def _index_single_file_async(self, file_data: dict) -> Dict[str, Any]:
+        """Index a single file to Elasticsearch asynchronously"""
+        try:
+            # Prepare document for Elasticsearch
+            doc = {
+                "id": file_data["id"],
+                "title": file_data["name"],
+                "content": file_data["content"],
+                "source": "dropbox",
+                "file_type": file_data["file_type"],
+                "path": file_data["path"],
+                "size": file_data["size"],
+                "modified": file_data["modified"],
+                "content_hash": file_data["content_hash"],
+                "word_count": file_data["word_count"],
+                "indexed_at": file_data["indexed_at"]
+            }
+            
+            # Index to Elasticsearch
+            es.index(index="documents", id=f"dropbox_{file_data['id']}", body=doc)
+            return {"success": True, "file_id": file_data["id"]}
+            
+        except Exception as e:
+            return {"success": False, "error": str(e)}
+
+    async def index_batch_files(self, file_paths: list, batch_id: int) -> Dict[str, Any]:
+        """Index a specific batch of files by their paths"""
+        if not self.initialized:
+            return {"error": "Dropbox not initialized"}
+        
+        try:
+            indexed_count = 0
+            errors = []
+            
+            for file_path in file_paths:
+                try:
+                    # Download and process the file
+                    file_data = await self._process_single_file_by_path(file_path)
+                    if file_data:
+                        # Index to Elasticsearch
+                        result = await self._index_single_file_async(file_data)
+                        if result.get("success"):
+                            indexed_count += 1
+                        else:
+                            errors.append(f"Failed to index {file_path}: {result.get('error')}")
+                    else:
+                        errors.append(f"Failed to process file: {file_path}")
+                        
+                except Exception as e:
+                    errors.append(f"Error processing {file_path}: {str(e)}")
+            
+            return {
+                "message": f"Batch {batch_id} completed: {indexed_count} files indexed",
+                "batch_id": batch_id,
+                "indexed_files": indexed_count,
+                "total_files": len(file_paths),
+                "errors": errors,
+                "timestamp": datetime.now().isoformat()
+            }
+            
+        except Exception as e:
+            return {"error": f"Error processing batch {batch_id}: {str(e)}"}
+
+    async def _process_single_file_by_path(self, file_path: str) -> Dict[str, Any]:
+        """Process a single file by its path"""
+        try:
+            # Download file content
+            file_content = await self.download_file_content(file_path)
+            if not file_content:
+                return None
+            
+            # Extract text content
+            text_content = await self.extract_text_content(file_content, file_path)
+            
+            # Create file data structure
+            file_data = {
+                "id": hashlib.md5(file_path.encode()).hexdigest(),
+                "name": os.path.basename(file_path),
+                "path": file_path,
+                "content": text_content,
+                "file_type": os.path.splitext(file_path)[1][1:].lower(),
+                "size": len(file_content),
+                "modified": datetime.now().isoformat(),
+                "content_hash": hashlib.md5(file_content).hexdigest(),
+                "word_count": len(text_content.split()) if text_content else 0,
+                "indexed_at": datetime.now().isoformat()
+            }
+            
+            return file_data
+            
+        except Exception as e:
+            print(f"Error processing file {file_path}: {str(e)}")
+            return None
 
 dropbox_service = DropboxService()
