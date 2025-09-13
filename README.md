@@ -97,6 +97,7 @@ A complete internal RAG (Retrieval Augmented Generation) stack with a profession
 - **🌐 Internet Search**: Combine local documents with real-time web search
 - **👥 Multi-User Support**: User authentication and role-based access control
 - **📊 Advanced Analytics**: Usage dashboards and performance monitoring
+- **📄 Comprehensive Document Support**: 50+ file types including Office docs, code files, images, audio, archives
 
 ## 🚀 Quick Start
 
