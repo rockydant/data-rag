@@ -2,11 +2,12 @@ import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ApiService } from '../../services/api.service';
+import { ModalComponent } from '../modal/modal.component';
 
 @Component({
   selector: 'app-dropbox-integration',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, ModalComponent],
   template: `
     <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
       <div class="flex items-center justify-between mb-6">
@@ -185,6 +186,28 @@ import { ApiService } from '../../services/api.service';
         </div>
       </div>
     </div>
+
+    <!-- Modal for Dropbox Authorization -->
+    <app-modal
+      [isVisible]="showAuthModal"
+      title="Dropbox Authorization Required"
+      message="Please complete the Dropbox authorization in the new window, then refresh this page."
+      confirmText="OK"
+      [showCancel]="false"
+      (confirm)="onModalConfirm()"
+      (close)="onModalClose()">
+    </app-modal>
+
+    <!-- Modal for File Indexing -->
+    <app-modal
+      [isVisible]="showIndexModal"
+      title="File Indexing"
+      [message]="'Indexing ' + (selectedFile?.name || 'file') + '... (Feature coming soon)'"
+      confirmText="OK"
+      [showCancel]="false"
+      (confirm)="onIndexModalConfirm()"
+      (close)="onIndexModalClose()">
+    </app-modal>
   `
 })
 export class DropboxIntegrationComponent implements OnInit {
@@ -201,6 +224,11 @@ export class DropboxIntegrationComponent implements OnInit {
   isConnecting: boolean = false;
   isLoading: boolean = false;
   isIndexing: boolean = false;
+  
+  // Modal state
+  showAuthModal: boolean = false;
+  showIndexModal: boolean = false;
+  selectedFile: any = null;
 
   constructor(private apiService: ApiService) {}
 
@@ -226,9 +254,8 @@ export class DropboxIntegrationComponent implements OnInit {
       if (authInfo.auth_url) {
         // Open Dropbox auth URL in new window
         window.open(authInfo.auth_url, '_blank');
-        // Note: In a real implementation, you'd handle the OAuth callback
-        // For now, we'll just show a message
-        alert('Please complete the Dropbox authorization in the new window, then refresh this page.');
+        // Show modal instead of browser alert
+        this.showAuthModal = true;
       }
     } catch (error) {
       console.error('Error connecting to Dropbox:', error);
@@ -301,7 +328,8 @@ export class DropboxIntegrationComponent implements OnInit {
   async indexFile(file: any) {
     // For individual file indexing, we'd need a separate endpoint
     // For now, we'll just show a message
-    alert(`Indexing ${file.name}... (Feature coming soon)`);
+    this.showIndexModal = true;
+    this.selectedFile = file;
   }
 
   formatFileSize(bytes: number): string {
@@ -310,5 +338,25 @@ export class DropboxIntegrationComponent implements OnInit {
     const sizes = ['Bytes', 'KB', 'MB', 'GB'];
     const i = Math.floor(Math.log(bytes) / Math.log(k));
     return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+  }
+
+  onModalConfirm() {
+    this.showAuthModal = false;
+    // Optionally refresh the page or check status
+    this.checkDropboxStatus();
+  }
+
+  onModalClose() {
+    this.showAuthModal = false;
+  }
+
+  onIndexModalConfirm() {
+    this.showIndexModal = false;
+    this.selectedFile = null;
+  }
+
+  onIndexModalClose() {
+    this.showIndexModal = false;
+    this.selectedFile = null;
   }
 }
