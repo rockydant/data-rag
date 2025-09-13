@@ -10,8 +10,9 @@ A complete internal RAG (Retrieval Augmented Generation) stack with a profession
 │                 │    │                 │    │                 │
 │ • File Upload   │───▶│ • Angular UI    │───▶│ • Ollama        │
 │ • PDF/TXT/MD    │    │ • FastAPI       │    │ • llama3.1:8b   │
-│ • Direct API    │    │ • LangChain     │    │ • Direct API    │
-│ • Bulk Import   │    │ • Tailwind CSS  │    │ • Natural AI    │
+│ • Dropbox Sync  │    │ • LangChain     │    │ • Direct API    │
+│ • Internet Search│   │ • Tailwind CSS  │    │ • Natural AI    │
+│ • Direct API    │    │ • Real-time UI  │    │ • Hybrid Search │
 └─────────────────┘    └─────────────────┘    └─────────────────┘
                                 │                        │
                                 ▼                        ▼
@@ -26,12 +27,13 @@ A complete internal RAG (Retrieval Augmented Generation) stack with a profession
                                 │             │ • Code Highlight│
                                 ▼             │ • Bulk Ops      │
                        ┌─────────────────┐    │ • Document Mgmt │
-                       │   Processing    │    └─────────────────┘
-                       │                 │
-                       │ • OCR Engine    │
+                       │   Processing    │    │ • Dropbox Sync  │
+                       │                 │    │ • Internet Search│
+                       │ • OCR Engine    │    └─────────────────┘
                        │ • Table Parser  │
                        │ • Code Analyzer │
                        │ • Metadata Extr │
+                       │ • Web Scraping  │
                        └─────────────────┘
 ```
 
@@ -65,6 +67,16 @@ A complete internal RAG (Retrieval Augmented Generation) stack with a profession
 - ✅ **Metadata Extraction**: Comprehensive document metadata analysis
 - ✅ **Advanced Processing**: Multi-format document analysis pipeline
 
+### **Cloud & Internet Integration (Phase 3 Complete)**
+- ✅ **Dropbox Integration**: OAuth authentication and file synchronization
+- ✅ **Internet Search**: Real-time web search with DuckDuckGo and Google
+- ✅ **Hybrid Internet Search**: Combines local documents with web results
+- ✅ **Web Content Extraction**: BeautifulSoup-based content parsing
+- ✅ **Cloud File Processing**: Automatic indexing of Dropbox files
+- ✅ **Multi-Source Search**: Search across local docs, Dropbox, and web
+- ✅ **Real-time Sync**: Monitor and index new Dropbox files
+- ✅ **Content Extraction**: Support for PDF, DOCX, XLSX, TXT, MD, CSV, JSON, XML, HTML
+
 ## 🎯 Key Features
 
 ### **🔍 Advanced Search & Retrieval**
@@ -92,23 +104,30 @@ A complete internal RAG (Retrieval Augmented Generation) stack with a profession
 - **Metadata Extraction**: Comprehensive document metadata analysis
 - **Multi-Format Support**: PDF, DOCX, TXT, MD, and HTML processing
 
-### **🚀 Coming Soon (Phase 3)**
+### **🚀 Coming Soon (Phase 4)**
 - **🏢 Workspace Management**: Multi-department support (Finance, IT, Marketing, etc.)
-- **🌐 Internet Search**: Combine local documents with real-time web search
 - **👥 Multi-User Support**: User authentication and role-based access control
 - **📊 Advanced Analytics**: Usage dashboards and performance monitoring
-- **📄 Comprehensive Document Support**: 50+ file types including Office docs, code files, images, audio, archives
-- **☁️ Cloud Integration**: Dropbox auto-sync with real-time file monitoring and indexing
+- **📄 Extended Document Support**: 50+ file types including images, audio, archives, specialized formats
+- **🔄 Real-time Sync**: Live monitoring of Dropbox changes with instant indexing
+- **🌐 Advanced Web Integration**: More search engines, social media, news APIs
 
-### **☁️ Cloud Integration Features**
+### **☁️ Cloud Integration Features (Active)**
 - **Dropbox Auto-Sync**: Automatically monitor and index files from Dropbox folders
-- **Real-time Monitoring**: Watch for new, modified, or deleted files
+- **OAuth Authentication**: Secure connection to Dropbox accounts
 - **Folder Selection**: Choose specific folders to sync and monitor
 - **Batch Processing**: Process existing files in selected folders
-- **Shared Links**: Process shared Dropbox links and collaborative folders
-- **Dropbox Paper**: Extract content from Dropbox Paper documents
-- **Version History**: Track file changes and updates over time
-- **Selective Sync**: Include/exclude specific file types or folders
+- **Content Extraction**: Support for PDF, DOCX, XLSX, TXT, MD, CSV, JSON, XML, HTML
+- **Real-time Status**: Monitor connection and indexing status
+- **Selective Indexing**: Choose which files to index for search
+
+### **🌐 Internet Search Features (Active)**
+- **Multi-Engine Search**: DuckDuckGo and Google search integration
+- **Web Content Extraction**: BeautifulSoup-based content parsing
+- **Hybrid Search**: Combine local documents with web results
+- **Search Suggestions**: Intelligent query suggestions
+- **Content Filtering**: Extract relevant content from web pages
+- **Source Attribution**: Track and cite web sources
 
 ## 🚀 Quick Start
 
@@ -380,6 +399,21 @@ curl -X POST http://localhost:11434/api/generate \
 - `POST /api/processing/advanced` - Comprehensive document processing
 - `GET /api/processing/status` - Get processing service status
 
+#### **Internet Search Endpoints**
+- `POST /api/internet/search` - Search the internet for information
+- `POST /api/internet/extract` - Extract content from web pages
+- `POST /api/internet/hybrid` - Combine local and web search results
+- `GET /api/internet/suggestions` - Get search suggestions
+- `GET /api/internet/status` - Get internet search service status
+
+#### **Dropbox Integration Endpoints**
+- `GET /api/dropbox/auth-url` - Get Dropbox OAuth authorization URL
+- `GET /api/dropbox/status` - Get Dropbox service status
+- `POST /api/dropbox/list-files` - List files in Dropbox folder
+- `POST /api/dropbox/download-file` - Download specific file from Dropbox
+- `POST /api/dropbox/scan-and-index` - Scan Dropbox files and prepare for indexing
+- `POST /api/dropbox/index-to-elasticsearch` - Index Dropbox files to Elasticsearch
+
 #### **LangChain Endpoints**
 - `GET /api/langchain/status` - Get LangChain service status
 - `POST /api/langchain/rebuild` - Rebuild vector store
@@ -426,6 +460,9 @@ curl -X POST http://localhost:11434/api/generate \
 - ✅ **Advanced Processing**: OCR, table extraction, and code highlighting
 - ✅ **Bulk Operations**: Efficient multi-document management
 - ✅ **System Monitoring**: Real-time status updates
+- ✅ **Cloud Integration**: Dropbox OAuth authentication and file sync
+- ✅ **Internet Search**: Real-time web search with content extraction
+- ✅ **Multi-Source Search**: Combined local, cloud, and web search results
 
 ### Tested Use Cases
 
@@ -457,8 +494,11 @@ This project is licensed under the MIT License - see the LICENSE file for detail
 - 🤖 **Natural AI Responses** powered by Ollama
 - 📄 **Full Document Support** (PDF, TXT, MD, DOCX)
 - 🔍 **Intelligent Search** across multiple documents with context awareness
-- 📊 **Real-time System Monitoring** including LangChain status
+- 📊 **Real-time System Monitoring** including all service status
 - 🗑️ **Document Management** with delete functionality
 - ⚡ **Vector Database** for efficient document retrieval
+- ☁️ **Dropbox Integration** with OAuth authentication and file sync
+- 🌐 **Internet Search** with DuckDuckGo and Google integration
+- 🔄 **Hybrid Search** combining local, cloud, and web sources
 
 **Need help?** Check the troubleshooting section or open an issue on GitHub.

@@ -1,0 +1,314 @@
+import { Component, OnInit } from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { FormsModule } from '@angular/forms';
+import { ApiService } from '../../services/api.service';
+
+@Component({
+  selector: 'app-dropbox-integration',
+  standalone: true,
+  imports: [CommonModule, FormsModule],
+  template: `
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
+      <div class="flex items-center justify-between mb-6">
+        <h2 class="text-lg font-semibold text-gray-900">Dropbox Integration</h2>
+        <div class="flex items-center space-x-2">
+          <div [ngClass]="dropboxStatus?.connected ? 'w-2 h-2 bg-green-500' : 'w-2 h-2 bg-red-500'" class="rounded-full"></div>
+          <span class="text-sm text-gray-600">
+            {{ dropboxStatus?.connected ? 'Connected' : 'Not Connected' }}
+          </span>
+        </div>
+      </div>
+
+      <!-- Connection Status -->
+      <div *ngIf="!dropboxStatus?.connected" class="mb-6 p-4 bg-yellow-50 border border-yellow-200 rounded-lg">
+        <div class="flex items-center space-x-3">
+          <div class="w-8 h-8 bg-yellow-100 rounded-lg flex items-center justify-center">
+            <svg class="w-4 h-4 text-yellow-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L3.732 16.5c-.77.833.192 2.5 1.732 2.5z"></path>
+            </svg>
+          </div>
+          <div>
+            <h3 class="text-sm font-medium text-yellow-800">Dropbox Not Connected</h3>
+            <p class="text-sm text-yellow-700">Connect your Dropbox account to automatically sync and index files.</p>
+          </div>
+        </div>
+        <div class="mt-4">
+          <button
+            (click)="connectDropbox()"
+            [disabled]="isConnecting"
+            class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            {{ isConnecting ? 'Connecting...' : 'Connect Dropbox' }}
+          </button>
+        </div>
+      </div>
+
+      <!-- Connected State -->
+      <div *ngIf="dropboxStatus?.connected" class="space-y-6">
+        <!-- Quick Actions -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <button
+            (click)="listFiles()"
+            [disabled]="isLoading"
+            class="p-4 bg-gray-50 hover:bg-gray-100 rounded-lg border border-gray-200 transition-colors duration-200"
+          >
+            <div class="flex items-center space-x-3">
+              <div class="w-8 h-8 bg-blue-100 rounded-lg flex items-center justify-center">
+                <svg class="w-4 h-4 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2H5a2 2 0 00-2-2z"></path>
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 5a2 2 0 012-2h4a2 2 0 012 2v2H8V5z"></path>
+                </svg>
+              </div>
+              <div class="text-left">
+                <h3 class="text-sm font-medium text-gray-900">Browse Files</h3>
+                <p class="text-xs text-gray-500">View files in your Dropbox</p>
+              </div>
+            </div>
+          </button>
+
+          <button
+            (click)="scanAndIndex()"
+            [disabled]="isLoading"
+            class="p-4 bg-gray-50 hover:bg-gray-100 rounded-lg border border-gray-200 transition-colors duration-200"
+          >
+            <div class="flex items-center space-x-3">
+              <div class="w-8 h-8 bg-green-100 rounded-lg flex items-center justify-center">
+                <svg class="w-4 h-4 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"></path>
+                </svg>
+              </div>
+              <div class="text-left">
+                <h3 class="text-sm font-medium text-gray-900">Index Files</h3>
+                <p class="text-xs text-gray-500">Scan and index for search</p>
+              </div>
+            </div>
+          </button>
+        </div>
+
+        <!-- Configuration -->
+        <div class="bg-gray-50 rounded-lg p-4">
+          <h3 class="text-sm font-medium text-gray-900 mb-3">Indexing Configuration</h3>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <label class="block text-sm text-gray-600 mb-1">Folder Path</label>
+              <input
+                [(ngModel)]="folderPath"
+                type="text"
+                placeholder="/ (root folder)"
+                class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+              />
+            </div>
+            <div>
+              <label class="block text-sm text-gray-600 mb-1">Max Files</label>
+              <input
+                [(ngModel)]="maxFiles"
+                type="number"
+                min="1"
+                max="1000"
+                class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+              />
+            </div>
+          </div>
+        </div>
+
+        <!-- File List -->
+        <div *ngIf="files.length > 0" class="space-y-4">
+          <div class="flex items-center justify-between">
+            <h3 class="text-sm font-medium text-gray-900">Files Found ({{ files.length }})</h3>
+            <button
+              (click)="indexAllFiles()"
+              [disabled]="isIndexing"
+              class="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-green-500 disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              {{ isIndexing ? 'Indexing...' : 'Index All Files' }}
+            </button>
+          </div>
+          
+          <div class="max-h-64 overflow-y-auto space-y-2">
+            <div *ngFor="let file of files" class="flex items-center justify-between p-3 bg-white border border-gray-200 rounded-lg">
+              <div class="flex items-center space-x-3">
+                <div class="w-6 h-6 bg-gray-100 rounded flex items-center justify-center">
+                  <svg class="w-3 h-3 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
+                  </svg>
+                </div>
+                <div>
+                  <p class="text-sm font-medium text-gray-900">{{ file.name }}</p>
+                  <p class="text-xs text-gray-500">{{ file.path }} • {{ formatFileSize(file.size) }}</p>
+                </div>
+              </div>
+              <div class="flex items-center space-x-2">
+                <span class="px-2 py-1 text-xs bg-gray-100 text-gray-600 rounded">{{ file.file_type?.toUpperCase() }}</span>
+                <button
+                  (click)="indexFile(file)"
+                  [disabled]="isIndexing"
+                  class="px-3 py-1 text-xs bg-blue-100 text-blue-600 rounded hover:bg-blue-200 disabled:opacity-50"
+                >
+                  Index
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Indexing Results -->
+        <div *ngIf="indexingResults" class="bg-green-50 border border-green-200 rounded-lg p-4">
+          <div class="flex items-center space-x-3 mb-3">
+            <div class="w-8 h-8 bg-green-100 rounded-lg flex items-center justify-center">
+              <svg class="w-4 h-4 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
+              </svg>
+            </div>
+            <h3 class="text-sm font-medium text-green-800">Indexing Complete</h3>
+          </div>
+          <div class="text-sm text-green-700">
+            <p>Successfully indexed {{ indexingResults.indexed_files }} of {{ indexingResults.total_files }} files</p>
+            <p *ngIf="indexingResults.errors?.length > 0" class="mt-2">
+              {{ indexingResults.errors.length }} errors occurred during indexing
+            </p>
+          </div>
+        </div>
+
+        <!-- Error Display -->
+        <div *ngIf="error" class="bg-red-50 border border-red-200 rounded-lg p-4">
+          <div class="flex items-center space-x-3">
+            <div class="w-8 h-8 bg-red-100 rounded-lg flex items-center justify-center">
+              <svg class="w-4 h-4 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+              </svg>
+            </div>
+            <div>
+              <h3 class="text-sm font-medium text-red-800">Error</h3>
+              <p class="text-sm text-red-700">{{ error }}</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  `
+})
+export class DropboxIntegrationComponent implements OnInit {
+  dropboxStatus: any = null;
+  files: any[] = [];
+  indexingResults: any = null;
+  error: string = '';
+  
+  // Configuration
+  folderPath: string = '';
+  maxFiles: number = 100;
+  
+  // Loading states
+  isConnecting: boolean = false;
+  isLoading: boolean = false;
+  isIndexing: boolean = false;
+
+  constructor(private apiService: ApiService) {}
+
+  ngOnInit() {
+    this.checkDropboxStatus();
+  }
+
+  async checkDropboxStatus() {
+    try {
+      this.dropboxStatus = await this.apiService.getDropboxStatus().toPromise();
+    } catch (error) {
+      console.error('Error checking Dropbox status:', error);
+      this.error = 'Failed to check Dropbox status';
+    }
+  }
+
+  async connectDropbox() {
+    this.isConnecting = true;
+    this.error = '';
+    
+    try {
+      const authInfo = await this.apiService.getDropboxAuthUrl().toPromise();
+      if (authInfo.auth_url) {
+        // Open Dropbox auth URL in new window
+        window.open(authInfo.auth_url, '_blank');
+        // Note: In a real implementation, you'd handle the OAuth callback
+        // For now, we'll just show a message
+        alert('Please complete the Dropbox authorization in the new window, then refresh this page.');
+      }
+    } catch (error) {
+      console.error('Error connecting to Dropbox:', error);
+      this.error = 'Failed to connect to Dropbox';
+    } finally {
+      this.isConnecting = false;
+    }
+  }
+
+  async listFiles() {
+    this.isLoading = true;
+    this.error = '';
+    this.files = [];
+    
+    try {
+      const result = await this.apiService.listDropboxFiles(this.folderPath, true).toPromise();
+      if (result.files) {
+        this.files = result.files;
+      } else if (result.error) {
+        this.error = result.error;
+      }
+    } catch (error) {
+      console.error('Error listing files:', error);
+      this.error = 'Failed to list Dropbox files';
+    } finally {
+      this.isLoading = false;
+    }
+  }
+
+  async scanAndIndex() {
+    this.isLoading = true;
+    this.error = '';
+    this.files = [];
+    
+    try {
+      const result = await this.apiService.scanAndIndexDropboxFiles(this.folderPath, this.maxFiles).toPromise();
+      if (result.files) {
+        this.files = result.files;
+      } else if (result.error) {
+        this.error = result.error;
+      }
+    } catch (error) {
+      console.error('Error scanning files:', error);
+      this.error = 'Failed to scan Dropbox files';
+    } finally {
+      this.isLoading = false;
+    }
+  }
+
+  async indexAllFiles() {
+    this.isIndexing = true;
+    this.error = '';
+    this.indexingResults = null;
+    
+    try {
+      const result = await this.apiService.indexDropboxFilesToElasticsearch(this.folderPath, this.maxFiles).toPromise();
+      this.indexingResults = result;
+      
+      if (result.error) {
+        this.error = result.error;
+      }
+    } catch (error) {
+      console.error('Error indexing files:', error);
+      this.error = 'Failed to index files to Elasticsearch';
+    } finally {
+      this.isIndexing = false;
+    }
+  }
+
+  async indexFile(file: any) {
+    // For individual file indexing, we'd need a separate endpoint
+    // For now, we'll just show a message
+    alert(`Indexing ${file.name}... (Feature coming soon)`);
+  }
+
+  formatFileSize(bytes: number): string {
+    if (bytes === 0) return '0 Bytes';
+    const k = 1024;
+    const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+    const i = Math.floor(Math.log(bytes) / Math.log(k));
+    return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+  }
+}

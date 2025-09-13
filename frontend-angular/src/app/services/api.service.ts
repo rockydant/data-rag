@@ -59,7 +59,8 @@ export class ApiService {
           elasticsearch: response.services?.elasticsearch === 'healthy',
           database: response.services?.database === 'healthy',
           langchain: response.services?.langchain === 'healthy',
-          internetSearch: response.services?.internet_search === 'healthy'
+          internetSearch: response.services?.internet_search === 'healthy',
+          dropbox: response.services?.dropbox === 'healthy'
         };
         console.log('Mapped status:', status);
         return status;
@@ -117,6 +118,54 @@ export class ApiService {
 
   getInternetSearchStatus(): Observable<any> {
     return this.http.get(`${this.baseUrl}/api/internet/status`).pipe(
+      catchError(this.handleError)
+    );
+  }
+
+  // Dropbox endpoints
+  getDropboxAuthUrl(): Observable<any> {
+    return this.http.get(`${this.baseUrl}/api/dropbox/auth-url`).pipe(
+      catchError(this.handleError)
+    );
+  }
+
+  getDropboxStatus(): Observable<any> {
+    return this.http.get(`${this.baseUrl}/api/dropbox/status`).pipe(
+      catchError(this.handleError)
+    );
+  }
+
+  listDropboxFiles(path: string = '', recursive: boolean = true): Observable<any> {
+    return this.http.post(`${this.baseUrl}/api/dropbox/list-files`, {
+      path,
+      recursive
+    }).pipe(
+      catchError(this.handleError)
+    );
+  }
+
+  downloadDropboxFile(filePath: string): Observable<any> {
+    return this.http.post(`${this.baseUrl}/api/dropbox/download-file`, {
+      file_path: filePath
+    }).pipe(
+      catchError(this.handleError)
+    );
+  }
+
+  scanAndIndexDropboxFiles(path: string = '', maxFiles: number = 100): Observable<any> {
+    return this.http.post(`${this.baseUrl}/api/dropbox/scan-and-index`, {
+      path,
+      max_files: maxFiles
+    }).pipe(
+      catchError(this.handleError)
+    );
+  }
+
+  indexDropboxFilesToElasticsearch(path: string = '', maxFiles: number = 100): Observable<any> {
+    return this.http.post(`${this.baseUrl}/api/dropbox/index-to-elasticsearch`, {
+      path,
+      max_files: maxFiles
+    }).pipe(
       catchError(this.handleError)
     );
   }

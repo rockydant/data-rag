@@ -39,3 +39,7 @@ beautifulsoup4==4.12.2
 lxml[html_clean]==4.9.3
 googlesearch-python==1.2.3
 duckduckgo-search==3.9.6
+
+# Dropbox Integration
+dropbox==11.36.2
+python-dotenv==1.0.0

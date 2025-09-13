@@ -41,4 +41,5 @@ export interface SystemStatus {
   database: boolean;
   langchain: boolean;
   internetSearch: boolean;
+  dropbox: boolean;
 }

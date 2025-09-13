@@ -6,6 +6,7 @@ import { QueryInterfaceComponent } from './components/query-interface/query-inte
 import { DocumentManagerComponent } from './components/document-manager/document-manager.component';
 import { SystemStatusComponent } from './components/system-status/system-status.component';
 import { InternetSearchComponent } from './components/internet-search/internet-search.component';
+import { DropboxIntegrationComponent } from './components/dropbox-integration/dropbox-integration.component';
 
 @Component({
   selector: 'app-root',
@@ -17,7 +18,8 @@ import { InternetSearchComponent } from './components/internet-search/internet-s
     QueryInterfaceComponent,
     DocumentManagerComponent,
     SystemStatusComponent,
-    InternetSearchComponent
+    InternetSearchComponent,
+    DropboxIntegrationComponent
   ],
   template: `
     <div class="min-h-screen bg-gradient-to-br from-gray-50 to-gray-100">
@@ -30,12 +32,13 @@ import { InternetSearchComponent } from './components/internet-search/internet-s
             <app-query-interface></app-query-interface>
           </div>
           
-          <!-- Sidebar -->
-          <div class="space-y-6">
-            <app-document-manager></app-document-manager>
-            <app-internet-search></app-internet-search>
-            <app-system-status></app-system-status>
-          </div>
+            <!-- Sidebar -->
+            <div class="space-y-6">
+              <app-document-manager></app-document-manager>
+              <app-dropbox-integration></app-dropbox-integration>
+              <app-internet-search></app-internet-search>
+              <app-system-status></app-system-status>
+            </div>
         </div>
       </main>
     </div>

@@ -51,6 +51,15 @@ except ImportError as e:
     print(f"⚠️ Internet Search service not available: {e}")
     INTERNET_SEARCH_AVAILABLE = False
 
+# Import Dropbox service
+try:
+    from dropbox_service import dropbox_service
+    DROPBOX_AVAILABLE = True
+    print("✅ Dropbox service imported successfully")
+except ImportError as e:
+    print(f"⚠️ Dropbox service not available: {e}")
+    DROPBOX_AVAILABLE = False
+
 app = FastAPI(title="RAG Backend API", version="1.0.0")
 
 # CORS middleware
@@ -369,6 +378,7 @@ async def health_check():
     chat_status = "healthy" if CHAT_AVAILABLE else "unavailable"
     processing_status = "healthy" if ADVANCED_PROCESSING_AVAILABLE else "unavailable"
     internet_search_status = "healthy" if INTERNET_SEARCH_AVAILABLE else "unavailable"
+    dropbox_status = "healthy" if (DROPBOX_AVAILABLE and dropbox_service.initialized) else "unavailable"
     
     return {
         "status": "healthy",
@@ -379,13 +389,15 @@ async def health_check():
             "langchain": langchain_status,
             "chat": chat_status,
             "advanced_processing": processing_status,
-            "internet_search": internet_search_status
+            "internet_search": internet_search_status,
+            "dropbox": dropbox_status
         },
         "timestamp": datetime.now(),
         "langchain_enabled": LANGCHAIN_AVAILABLE and langchain_service.initialized,
         "chat_enabled": CHAT_AVAILABLE,
         "advanced_processing_enabled": ADVANCED_PROCESSING_AVAILABLE,
-        "internet_search_enabled": INTERNET_SEARCH_AVAILABLE
+        "internet_search_enabled": INTERNET_SEARCH_AVAILABLE,
+        "dropbox_enabled": DROPBOX_AVAILABLE and dropbox_service.initialized
     }
 
 @app.get("/api/langchain/status")
@@ -640,6 +652,144 @@ async def get_internet_search_status():
         
     except Exception as e:
         return {"error": f"Error getting internet search status: {str(e)}"}
+
+# Dropbox endpoints
+@app.get("/api/dropbox/auth-url")
+async def get_dropbox_auth_url():
+    """Get Dropbox OAuth authorization URL"""
+    if not DROPBOX_AVAILABLE:
+        return {"error": "Dropbox service not available"}
+    
+    try:
+        auth_info = dropbox_service.get_auth_url()
+        return auth_info
+        
+    except Exception as e:
+        return {"error": f"Error getting Dropbox auth URL: {str(e)}"}
+
+@app.get("/api/dropbox/status")
+async def get_dropbox_status():
+    """Get Dropbox service status"""
+    if not DROPBOX_AVAILABLE:
+        return {"error": "Dropbox service not available"}
+    
+    try:
+        status = dropbox_service.get_service_status()
+        return status
+        
+    except Exception as e:
+        return {"error": f"Error getting Dropbox status: {str(e)}"}
+
+@app.post("/api/dropbox/list-files")
+async def list_dropbox_files(request: dict):
+    """List files in Dropbox folder"""
+    if not DROPBOX_AVAILABLE:
+        return {"error": "Dropbox service not available"}
+    
+    try:
+        path = request.get("path", "")
+        recursive = request.get("recursive", True)
+        
+        files = await dropbox_service.list_files(path, recursive)
+        return {
+            "path": path,
+            "recursive": recursive,
+            "files": files,
+            "total_files": len(files) if isinstance(files, list) else 0,
+            "timestamp": datetime.now().isoformat()
+        }
+        
+    except Exception as e:
+        return {"error": f"Error listing Dropbox files: {str(e)}"}
+
+@app.post("/api/dropbox/download-file")
+async def download_dropbox_file(request: dict):
+    """Download a specific file from Dropbox"""
+    if not DROPBOX_AVAILABLE:
+        return {"error": "Dropbox service not available"}
+    
+    try:
+        file_path = request.get("file_path", "")
+        
+        if not file_path:
+            return {"error": "file_path is required"}
+        
+        file_data = await dropbox_service.download_file(file_path)
+        return file_data
+        
+    except Exception as e:
+        return {"error": f"Error downloading Dropbox file: {str(e)}"}
+
+@app.post("/api/dropbox/scan-and-index")
+async def scan_and_index_dropbox_files(request: dict):
+    """Scan Dropbox files and prepare them for indexing"""
+    if not DROPBOX_AVAILABLE:
+        return {"error": "Dropbox service not available"}
+    
+    try:
+        path = request.get("path", "")
+        max_files = request.get("max_files", 100)
+        
+        result = await dropbox_service.scan_and_index_files(path, max_files)
+        return result
+        
+    except Exception as e:
+        return {"error": f"Error scanning and indexing Dropbox files: {str(e)}"}
+
+@app.post("/api/dropbox/index-to-elasticsearch")
+async def index_dropbox_files_to_elasticsearch(request: dict):
+    """Index Dropbox files to Elasticsearch"""
+    if not DROPBOX_AVAILABLE:
+        return {"error": "Dropbox service not available"}
+    
+    try:
+        path = request.get("path", "")
+        max_files = request.get("max_files", 100)
+        
+        # First scan and index files
+        scan_result = await dropbox_service.scan_and_index_files(path, max_files)
+        if "error" in scan_result:
+            return scan_result
+        
+        # Index files to Elasticsearch
+        indexed_count = 0
+        errors = []
+        
+        for file_data in scan_result.get("files", []):
+            try:
+                # Prepare document for Elasticsearch
+                doc = {
+                    "id": file_data["id"],
+                    "title": file_data["name"],
+                    "content": file_data["content"],
+                    "source": "dropbox",
+                    "file_type": file_data["file_type"],
+                    "path": file_data["path"],
+                    "size": file_data["size"],
+                    "modified": file_data["modified"],
+                    "content_hash": file_data["content_hash"],
+                    "word_count": file_data["word_count"],
+                    "indexed_at": file_data["indexed_at"]
+                }
+                
+                # Index to Elasticsearch
+                es.index(index="documents", id=f"dropbox_{file_data['id']}", body=doc)
+                indexed_count += 1
+                
+            except Exception as e:
+                errors.append(f"Error indexing {file_data['name']}: {str(e)}")
+        
+        return {
+            "message": f"Successfully indexed {indexed_count} files from Dropbox",
+            "total_files": scan_result.get("total_files", 0),
+            "indexed_files": indexed_count,
+            "errors": errors,
+            "scan_errors": scan_result.get("errors", []),
+            "timestamp": datetime.now().isoformat()
+        }
+        
+    except Exception as e:
+        return {"error": f"Error indexing Dropbox files to Elasticsearch: {str(e)}"}
 
 # Chat endpoints
 @app.post("/api/chat/threads")
