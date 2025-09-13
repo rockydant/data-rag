@@ -49,14 +49,14 @@ interface HybridSearchResponse {
               type="text"
               [(ngModel)]="searchQuery"
               placeholder="Search local documents and the web..."
-              class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+              class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
               (keyup.enter)="performSearch()"
             />
           </div>
           <button
             (click)="performSearch()"
             [disabled]="isSearching || !searchQuery.trim()"
-            class="px-6 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-primary-500 disabled:opacity-50 disabled:cursor-not-allowed"
+            class="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <span *ngIf="!isSearching">Search</span>
             <span *ngIf="isSearching" class="flex items-center">
@@ -70,34 +70,34 @@ interface HybridSearchResponse {
         </div>
 
         <!-- Search Options -->
-        <div class="flex items-center space-x-6 text-sm">
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 text-sm">
           <div class="flex items-center space-x-2">
-            <label class="text-gray-600">Local Weight:</label>
+            <label class="text-gray-600 whitespace-nowrap">Local Weight:</label>
             <input
               type="range"
               [(ngModel)]="localWeight"
               min="0"
               max="1"
               step="0.1"
-              class="w-20"
+              class="flex-1 h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer"
             />
-            <span class="text-gray-800 font-medium">{{ (localWeight * 100).toFixed(0) }}%</span>
+            <span class="text-gray-800 font-medium w-12 text-right">{{ (localWeight * 100).toFixed(0) }}%</span>
           </div>
           <div class="flex items-center space-x-2">
-            <label class="text-gray-600">Web Weight:</label>
+            <label class="text-gray-600 whitespace-nowrap">Web Weight:</label>
             <input
               type="range"
               [(ngModel)]="webWeight"
               min="0"
               max="1"
               step="0.1"
-              class="w-20"
+              class="flex-1 h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer"
             />
-            <span class="text-gray-800 font-medium">{{ (webWeight * 100).toFixed(0) }}%</span>
+            <span class="text-gray-800 font-medium w-12 text-right">{{ (webWeight * 100).toFixed(0) }}%</span>
           </div>
           <div class="flex items-center space-x-2">
-            <label class="text-gray-600">Search Engine:</label>
-            <select [(ngModel)]="searchEngine" class="px-2 py-1 border border-gray-300 rounded text-sm">
+            <label class="text-gray-600 whitespace-nowrap">Search Engine:</label>
+            <select [(ngModel)]="searchEngine" class="px-2 py-1 border border-gray-300 rounded text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent">
               <option value="duckduckgo">DuckDuckGo</option>
               <option value="google">Google</option>
               <option value="both">Both</option>
@@ -133,7 +133,7 @@ interface HybridSearchResponse {
                   {{ result.title }}
                 </h4>
                 <p class="text-xs text-gray-500 mb-2">
-                  <a [href]="result.url" target="_blank" class="text-primary-600 hover:text-primary-700">
+                  <a [href]="result.url" target="_blank" class="text-blue-600 hover:text-blue-700">
                     {{ result.url }}
                   </a>
                 </p>
@@ -166,7 +166,7 @@ interface HybridSearchResponse {
               </button>
               <button
                 (click)="openInNewTab(result.url)"
-                class="px-3 py-1 text-xs bg-primary-100 text-primary-700 rounded hover:bg-primary-200 focus:outline-none focus:ring-2 focus:ring-primary-500"
+                class="px-3 py-1 text-xs bg-blue-100 text-blue-700 rounded hover:bg-blue-200 focus:outline-none focus:ring-2 focus:ring-blue-500"
               >
                 Open Link
               </button>
@@ -192,7 +192,7 @@ interface HybridSearchResponse {
             <h3 class="text-lg font-semibold text-gray-900">{{ extractedContent.title }}</h3>
             <button
               (click)="closeContentModal()"
-              class="p-2 rounded-full text-gray-400 hover:bg-gray-100 hover:text-gray-500 focus:outline-none focus:ring-2 focus:ring-primary-500"
+              class="p-2 rounded-full text-gray-400 hover:bg-gray-100 hover:text-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
             >
               <svg class="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
@@ -203,7 +203,7 @@ interface HybridSearchResponse {
             <div class="prose max-w-none">
               <p class="text-sm text-gray-600 mb-4">
                 <strong>URL:</strong> 
-                <a [href]="extractedContent.url" target="_blank" class="text-primary-600 hover:text-primary-700">
+                <a [href]="extractedContent.url" target="_blank" class="text-blue-600 hover:text-blue-700">
                   {{ extractedContent.url }}
                 </a>
               </p>
@@ -237,6 +237,46 @@ interface HybridSearchResponse {
       -webkit-line-clamp: 3;
       -webkit-box-orient: vertical;
       overflow: hidden;
+    }
+    
+    /* Custom range slider styling */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      background: transparent;
+      cursor: pointer;
+    }
+    
+    input[type="range"]::-webkit-slider-track {
+      background: #e5e7eb;
+      height: 8px;
+      border-radius: 4px;
+    }
+    
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      background: #3b82f6;
+      height: 20px;
+      width: 20px;
+      border-radius: 50%;
+      cursor: pointer;
+    }
+    
+    input[type="range"]::-moz-range-track {
+      background: #e5e7eb;
+      height: 8px;
+      border-radius: 4px;
+      border: none;
+    }
+    
+    input[type="range"]::-moz-range-thumb {
+      background: #3b82f6;
+      height: 20px;
+      width: 20px;
+      border-radius: 50%;
+      cursor: pointer;
+      border: none;
     }
   `]
 })
