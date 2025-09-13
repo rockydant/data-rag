@@ -44,3 +44,6 @@ duckduckgo-search==3.9.6
 # Dropbox Integration
 dropbox==11.36.2
 python-dotenv==1.0.0
+
+# Real-time Communication
+websockets==12.0

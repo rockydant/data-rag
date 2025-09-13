@@ -1,7 +1,7 @@
 """
 Enhanced RAG Backend with LangChain Integration
 """
-from fastapi import FastAPI, UploadFile, File
+from fastapi import FastAPI, UploadFile, File, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from typing import Dict, Any, List
@@ -11,9 +11,13 @@ import os
 import re
 import httpx
 import time
+import json
 
 # Import storage module
 from storage import uploaded_documents
+
+# Import WebSocket hub
+from websocket_hub import connection_manager, ProgressTracker
 
 # Import LangChain service
 try:
@@ -420,6 +424,51 @@ async def health_check():
         "dropbox_enabled": DROPBOX_AVAILABLE and dropbox_service.initialized
     }
 
+@app.websocket("/ws/progress/{session_id}")
+async def websocket_endpoint(websocket: WebSocket, session_id: str):
+    """WebSocket endpoint for real-time progress updates"""
+    try:
+        # Accept the connection
+        client_info = {
+            "user_agent": websocket.headers.get("user-agent", "unknown"),
+            "ip_address": websocket.client.host if websocket.client else "unknown"
+        }
+        await connection_manager.connect(websocket, session_id, client_info)
+        
+        # Keep the connection alive and handle incoming messages
+        while True:
+            try:
+                # Wait for messages from the client
+                data = await websocket.receive_text()
+                message = json.loads(data)
+                
+                # Handle different message types
+                if message.get("type") == "ping":
+                    await connection_manager.send_personal_message({
+                        "type": "pong",
+                        "timestamp": datetime.now().isoformat()
+                    }, session_id)
+                elif message.get("type") == "get_status":
+                    # Send current connection status
+                    await connection_manager.send_personal_message({
+                        "type": "status",
+                        "connection_info": connection_manager.get_connection_info(),
+                        "timestamp": datetime.now().isoformat()
+                    }, session_id)
+                
+            except WebSocketDisconnect:
+                break
+            except Exception as e:
+                print(f"Error handling WebSocket message: {e}")
+                break
+                
+    except WebSocketDisconnect:
+        pass
+    except Exception as e:
+        print(f"WebSocket connection error: {e}")
+    finally:
+        connection_manager.disconnect(session_id)
+
 @app.get("/api/langchain/status")
 async def langchain_status():
     """Get LangChain service status and statistics"""
@@ -796,10 +845,11 @@ async def index_dropbox_files_to_elasticsearch(request: dict):
         max_files = request.get("max_files", 100)
         batch_size = request.get("batch_size", 10)
         file_types = request.get("file_types", ["pdf", "docx", "txt", "md", "html", "csv", "json", "xml"])
+        session_id = request.get("session_id", str(uuid.uuid4()))
         
-        # Use batch processing for better performance
-        result = await dropbox_service.index_files_to_elasticsearch_batch(
-            path, max_files, batch_size, file_types
+        # Use batch processing for better performance with real-time progress
+        result = await dropbox_service.index_files_to_elasticsearch_batch_with_progress(
+            path, max_files, batch_size, file_types, session_id
         )
         return result
         

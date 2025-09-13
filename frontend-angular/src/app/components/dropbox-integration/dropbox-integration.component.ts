@@ -1,8 +1,10 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, OnDestroy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ApiService } from '../../services/api.service';
 import { ModalComponent } from '../modal/modal.component';
+import { WebSocketService, ProgressUpdate } from '../../services/websocket.service';
+import { Subscription } from 'rxjs';
 
 @Component({
   selector: 'app-dropbox-integration',
@@ -203,6 +205,14 @@ import { ModalComponent } from '../modal/modal.component';
           </button>
         </div>
 
+        <!-- Real-time Progress Indicator -->
+        <div *ngIf="isWebSocketConnected" class="mb-2">
+          <div class="flex items-center space-x-2 text-xs text-green-600">
+            <div class="w-2 h-2 bg-green-500 rounded-full animate-pulse"></div>
+            <span>Real-time progress enabled</span>
+          </div>
+        </div>
+
         <!-- Indexing Progress -->
         <div *ngIf="isIndexing" class="bg-blue-50 border border-blue-200 rounded-lg p-4">
           <div class="flex items-center space-x-3 mb-4">
@@ -212,8 +222,11 @@ import { ModalComponent } from '../modal/modal.component';
               </svg>
             </div>
             <div class="flex-1">
-              <h3 class="text-sm font-medium text-blue-800">Batch Processing Files</h3>
+              <h3 class="text-sm font-medium text-blue-800">Real-time Batch Processing</h3>
               <p class="text-xs text-blue-700">{{ indexingStatus }}</p>
+              <p *ngIf="currentFile" class="text-xs text-blue-600 mt-1">
+                📄 {{ currentFile }} - {{ currentFileStatus }}
+              </p>
             </div>
             <div class="text-sm font-medium text-blue-800">
               {{ indexedFilesCount }} / {{ totalFilesToIndex }}
@@ -312,7 +325,7 @@ import { ModalComponent } from '../modal/modal.component';
     </app-modal>
   `
 })
-export class DropboxIntegrationComponent implements OnInit {
+export class DropboxIntegrationComponent implements OnInit, OnDestroy {
   dropboxStatus: any = null;
   files: any[] = [];
   indexingResults: any = null;
@@ -350,10 +363,94 @@ export class DropboxIntegrationComponent implements OnInit {
   showIndexModal: boolean = false;
   selectedFile: any = null;
 
-  constructor(private apiService: ApiService) {}
+  // WebSocket and real-time progress
+  private websocketSubscription: Subscription | null = null;
+  private connectionStatusSubscription: Subscription | null = null;
+  realTimeProgress: ProgressUpdate | null = null;
+  isWebSocketConnected: boolean = false;
+  currentFile: string = '';
+  currentFileStatus: string = '';
+
+  constructor(
+    private apiService: ApiService,
+    private websocketService: WebSocketService
+  ) {}
 
   ngOnInit() {
     this.checkDropboxStatus();
+    this.initializeWebSocket();
+  }
+
+  ngOnDestroy() {
+    if (this.websocketSubscription) {
+      this.websocketSubscription.unsubscribe();
+    }
+    if (this.connectionStatusSubscription) {
+      this.connectionStatusSubscription.unsubscribe();
+    }
+  }
+
+  private async initializeWebSocket() {
+    try {
+      // Connect to WebSocket
+      const connected = await this.websocketService.connect();
+      if (connected) {
+        // Subscribe to progress updates
+        this.websocketSubscription = this.websocketService.progress$.subscribe(
+          (progress: ProgressUpdate | null) => {
+            if (progress) {
+              this.handleProgressUpdate(progress);
+            }
+          }
+        );
+
+        // Subscribe to connection status
+        this.connectionStatusSubscription = this.websocketService.connectionStatus$.subscribe(
+          (status: boolean) => {
+            this.isWebSocketConnected = status;
+          }
+        );
+      }
+    } catch (error) {
+      console.error('Failed to initialize WebSocket:', error);
+    }
+  }
+
+  private handleProgressUpdate(progress: ProgressUpdate) {
+    this.realTimeProgress = progress;
+    
+    switch (progress.type) {
+      case 'progress_update':
+        this.indexingProgress = progress.overall_progress || 0;
+        this.indexedFilesCount = progress.processed_items || 0;
+        this.totalFilesToIndex = progress.total_items || 0;
+        this.indexingStatus = progress.status_message || '';
+        break;
+        
+      case 'batch_progress':
+        this.currentBatch = progress.current_batch || 0;
+        this.totalBatches = progress.total_batches || 0;
+        this.batchProgress = progress.batch_progress || 0;
+        this.indexingStatus = progress.status_message || '';
+        break;
+        
+      case 'file_progress':
+        this.currentFile = progress.file_name || '';
+        this.currentFileStatus = progress.file_status || '';
+        break;
+        
+      case 'completion':
+        this.indexingProgress = 100;
+        this.indexingStatus = progress.final_message || 'Completed';
+        this.isIndexing = false;
+        this.isBatchProcessing = false;
+        break;
+        
+      case 'error':
+        this.error = progress.error?.message || 'An error occurred';
+        this.indexingStatus = 'Error occurred';
+        break;
+    }
   }
 
   async checkDropboxStatus() {
@@ -463,12 +560,16 @@ export class DropboxIntegrationComponent implements OnInit {
     this.indexingStatus = `Starting batch processing: ${this.totalFilesToIndex} supported files in ${this.totalBatches} batches...`;
     
     try {
-      // Call the backend batch processing API
+      // Get WebSocket session ID for real-time progress
+      const sessionId = this.websocketService.getSessionId();
+      
+      // Call the backend batch processing API with session ID
       const result = await this.apiService.indexDropboxFilesToElasticsearch(
         this.folderPath, 
         this.maxFiles, 
         this.batchSize, 
-        this.supportedFileTypes
+        this.supportedFileTypes,
+        sessionId
       ).toPromise();
       
       this.indexingResults = result;

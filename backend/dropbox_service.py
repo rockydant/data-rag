@@ -22,6 +22,13 @@ try:
 except ImportError:
     es = None
 
+# Import WebSocket progress tracking
+try:
+    from websocket_hub import ProgressTracker
+    WEBSOCKET_AVAILABLE = True
+except ImportError:
+    WEBSOCKET_AVAILABLE = False
+
 class DropboxService:
     """
     Service for integrating with Dropbox API to scan, download, and index files.
@@ -468,6 +475,188 @@ class DropboxService:
             
         except Exception as e:
             return {"error": f"Error in batch indexing: {str(e)}"}
+
+    async def index_files_to_elasticsearch_batch_with_progress(self, folder_path: str = "/", max_files: int = 100, 
+                                                              batch_size: int = 10, file_types: list = None, 
+                                                              session_id: str = None) -> Dict[str, Any]:
+        """Index Dropbox files to Elasticsearch with real-time progress tracking"""
+        if not self.initialized:
+            return {"error": "Dropbox not initialized"}
+        
+        if file_types is None:
+            file_types = ["pdf", "docx", "txt", "md", "html", "csv", "json", "xml"]
+        
+        # Initialize progress tracker if WebSocket is available
+        progress_tracker = None
+        if WEBSOCKET_AVAILABLE and session_id:
+            progress_tracker = ProgressTracker(session_id, "dropbox_indexing")
+        
+        try:
+            # First scan and index files
+            if progress_tracker:
+                await progress_tracker.update_overall_progress(0, 0, "Scanning Dropbox files...")
+            
+            scan_result = await self.scan_and_index_files(folder_path, max_files)
+            if "error" in scan_result:
+                if progress_tracker:
+                    await progress_tracker.add_error(scan_result["error"])
+                    await progress_tracker.complete(False, "Scanning failed")
+                return scan_result
+            
+            # Filter files by supported types
+            all_files = scan_result.get("files", [])
+            filtered_files = [f for f in all_files if f.get("file_type", "").lower() in file_types]
+            
+            if progress_tracker:
+                await progress_tracker.update_overall_progress(0, len(filtered_files), 
+                    f"Found {len(filtered_files)} supported files out of {len(all_files)} total files")
+            
+            # Process in batches
+            total_batches = (len(filtered_files) + batch_size - 1) // batch_size
+            indexed_count = 0
+            errors = []
+            
+            for batch_num in range(total_batches):
+                start_idx = batch_num * batch_size
+                end_idx = min(start_idx + batch_size, len(filtered_files))
+                batch_files = filtered_files[start_idx:end_idx]
+                
+                if progress_tracker:
+                    await progress_tracker.update_batch_progress(
+                        batch_num + 1, total_batches, 0, 
+                        f"Processing batch {batch_num + 1}/{total_batches} ({len(batch_files)} files)..."
+                    )
+                
+                # Process batch with progress updates
+                batch_result = await self._process_batch_async_with_progress(
+                    batch_files, batch_num + 1, progress_tracker
+                )
+                indexed_count += batch_result["indexed"]
+                errors.extend(batch_result["errors"])
+                
+                # Update overall progress
+                if progress_tracker:
+                    await progress_tracker.update_overall_progress(
+                        end_idx, len(filtered_files),
+                        f"Completed batch {batch_num + 1}/{total_batches}"
+                    )
+                
+                # Add delay between batches to prevent system overload
+                if batch_num < total_batches - 1:
+                    if progress_tracker:
+                        await progress_tracker.update_overall_progress(
+                            end_idx, len(filtered_files),
+                            f"Batch {batch_num + 1} completed. Preparing next batch..."
+                        )
+                    await asyncio.sleep(1)  # 1 second delay between batches
+            
+            # Complete the operation
+            if progress_tracker:
+                await progress_tracker.complete(
+                    len(errors) == 0, 
+                    f"Indexing completed: {indexed_count} files indexed, {len(errors)} errors"
+                )
+            
+            return {
+                "message": f"Successfully indexed {indexed_count} files from Dropbox in {total_batches} batches",
+                "total_files": len(all_files),
+                "filtered_files": len(filtered_files),
+                "indexed_files": indexed_count,
+                "total_batches": total_batches,
+                "batch_size": batch_size,
+                "supported_types": file_types,
+                "errors": errors,
+                "scan_errors": scan_result.get("errors", []),
+                "session_id": session_id,
+                "timestamp": datetime.now().isoformat()
+            }
+            
+        except Exception as e:
+            if progress_tracker:
+                await progress_tracker.add_error(f"Batch indexing failed: {str(e)}")
+                await progress_tracker.complete(False, "Indexing failed with error")
+            return {"error": f"Error in batch indexing: {str(e)}"}
+
+    async def _process_batch_async_with_progress(self, batch_files: list, batch_num: int, 
+                                                progress_tracker: ProgressTracker = None) -> Dict[str, Any]:
+        """Process a batch of files asynchronously with progress updates"""
+        indexed_count = 0
+        errors = []
+        
+        # Process files in parallel within the batch
+        tasks = []
+        for i, file_data in enumerate(batch_files):
+            task = self._index_single_file_async_with_progress(
+                file_data, i, len(batch_files), progress_tracker
+            )
+            tasks.append(task)
+        
+        # Wait for all files in the batch to complete
+        results = await asyncio.gather(*tasks, return_exceptions=True)
+        
+        for i, result in enumerate(results):
+            if isinstance(result, Exception):
+                error_msg = f"Error indexing {batch_files[i]['name']}: {str(result)}"
+                errors.append(error_msg)
+                if progress_tracker:
+                    await progress_tracker.add_error(error_msg, batch_files[i]['name'])
+            elif result.get("success"):
+                indexed_count += 1
+            else:
+                error_msg = f"Failed to index {batch_files[i]['name']}: {result.get('error', 'Unknown error')}"
+                errors.append(error_msg)
+                if progress_tracker:
+                    await progress_tracker.add_error(error_msg, batch_files[i]['name'])
+        
+        return {
+            "batch_num": batch_num,
+            "indexed": indexed_count,
+            "errors": errors
+        }
+
+    async def _index_single_file_async_with_progress(self, file_data: dict, file_index: int, 
+                                                   total_files: int, progress_tracker: ProgressTracker = None) -> Dict[str, Any]:
+        """Index a single file to Elasticsearch asynchronously with progress updates"""
+        try:
+            if progress_tracker:
+                await progress_tracker.update_file_progress(
+                    file_data['name'], "Processing", (file_index / total_files) * 100
+                )
+            
+            if not es:
+                return {"success": False, "error": "Elasticsearch client not available"}
+            
+            # Prepare document for Elasticsearch
+            doc = {
+                "id": file_data["id"],
+                "title": file_data["name"],
+                "content": file_data["content"],
+                "source": "dropbox",
+                "file_type": file_data["file_type"],
+                "path": file_data["path"],
+                "size": file_data["size"],
+                "modified": file_data["modified"],
+                "content_hash": file_data["content_hash"],
+                "word_count": file_data["word_count"],
+                "indexed_at": file_data["indexed_at"]
+            }
+            
+            # Index to Elasticsearch
+            es.index(index="documents", id=f"dropbox_{file_data['id']}", body=doc)
+            
+            if progress_tracker:
+                await progress_tracker.update_file_progress(
+                    file_data['name'], "Completed", 100
+                )
+            
+            return {"success": True, "file_id": file_data["id"]}
+            
+        except Exception as e:
+            if progress_tracker:
+                await progress_tracker.update_file_progress(
+                    file_data['name'], "Failed", 0
+                )
+            return {"success": False, "error": str(e)}
 
     async def _process_batch_async(self, batch_files: list, batch_num: int) -> Dict[str, Any]:
         """Process a batch of files asynchronously"""
