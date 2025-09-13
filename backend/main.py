@@ -691,6 +691,35 @@ async def get_dropbox_status():
     except Exception as e:
         return {"error": f"Error getting Dropbox status: {str(e)}"}
 
+@app.get("/api/dropbox/callback")
+async def dropbox_oauth_callback(code: str = None, error: str = None):
+    """Handle Dropbox OAuth callback"""
+    if not DROPBOX_AVAILABLE:
+        return {"error": "Dropbox service not available"}
+    
+    try:
+        if error:
+            return {"error": f"Dropbox authorization error: {error}"}
+        
+        if not code:
+            return {"error": "No authorization code received"}
+        
+        # Exchange authorization code for access token
+        result = await dropbox_service.exchange_code_for_token(code)
+        
+        if "error" in result:
+            return result
+        
+        # Return success response with HTML redirect
+        return {
+            "message": "Dropbox authorization successful! You can close this window and return to the application.",
+            "status": "success",
+            "redirect_url": "http://localhost:4200"  # Redirect back to frontend
+        }
+        
+    except Exception as e:
+        return {"error": f"Error processing Dropbox callback: {str(e)}"}
+
 @app.post("/api/dropbox/list-files")
 async def list_dropbox_files(request: dict):
     """List files in Dropbox folder"""

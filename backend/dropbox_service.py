@@ -68,6 +68,58 @@ class DropboxService:
         except Exception as e:
             return {"error": f"Failed to generate auth URL: {str(e)}"}
 
+    async def exchange_code_for_token(self, code: str) -> Dict[str, Any]:
+        """Exchange authorization code for access token"""
+        try:
+            app_key = os.getenv('DROPBOX_APP_KEY')
+            app_secret = os.getenv('DROPBOX_APP_SECRET')
+            redirect_uri = os.getenv('DROPBOX_REDIRECT_URI', 'http://localhost:8081/api/dropbox/callback')
+            
+            if not app_key or not app_secret:
+                return {"error": "Dropbox app credentials not configured"}
+            
+            # Exchange code for token
+            token_url = "https://api.dropboxapi.com/oauth2/token"
+            data = {
+                "code": code,
+                "grant_type": "authorization_code",
+                "client_id": app_key,
+                "client_secret": app_secret,
+                "redirect_uri": redirect_uri
+            }
+            
+            async with httpx.AsyncClient() as client:
+                response = await client.post(token_url, data=data)
+                
+                if response.status_code == 200:
+                    token_data = response.json()
+                    access_token = token_data.get("access_token")
+                    
+                    if access_token:
+                        # Store the access token
+                        self.access_token = access_token
+                        self.dbx = dropbox.Dropbox(access_token)
+                        
+                        # Test the connection
+                        account_info = self.dbx.users_get_current_account()
+                        self.initialized = True
+                        
+                        return {
+                            "status": "success",
+                            "message": "Dropbox authorization successful",
+                            "account_name": account_info.name.display_name,
+                            "account_email": account_info.email,
+                            "access_token": access_token  # In production, store this securely
+                        }
+                    else:
+                        return {"error": "No access token received from Dropbox"}
+                else:
+                    error_data = response.json() if response.headers.get("content-type", "").startswith("application/json") else {"error": response.text}
+                    return {"error": f"Failed to exchange code for token: {error_data}"}
+                    
+        except Exception as e:
+            return {"error": f"Error exchanging code for token: {str(e)}"}
+
     async def list_files(self, path: str = "", recursive: bool = True) -> List[Dict[str, Any]]:
         """List files in Dropbox folder"""
         if not self.initialized:
