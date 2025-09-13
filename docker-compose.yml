@@ -100,6 +100,12 @@ services:
       # Application Settings
       - CORS_ALLOWED_ORIGIN=*
       - MAX_FILE_SIZE_MB=100
+      
+      # Dropbox Configuration
+      - DROPBOX_APP_KEY=${DROPBOX_APP_KEY:-}
+      - DROPBOX_APP_SECRET=${DROPBOX_APP_SECRET:-}
+      - DROPBOX_REDIRECT_URI=${DROPBOX_REDIRECT_URI:-http://localhost:8081/api/dropbox/callback}
+      - DROPBOX_ACCESS_TOKEN=${DROPBOX_ACCESS_TOKEN:-}
     ports:
       - "8081:8000"
     volumes:
