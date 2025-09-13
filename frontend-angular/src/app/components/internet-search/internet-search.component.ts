@@ -73,27 +73,23 @@ interface HybridSearchResponse {
         <div class="grid grid-cols-1 md:grid-cols-3 gap-4 text-sm">
           <div class="flex items-center space-x-2">
             <label class="text-gray-600 whitespace-nowrap">Local Weight:</label>
-            <input
-              type="range"
-              [(ngModel)]="localWeight"
-              min="0"
-              max="1"
-              step="0.1"
-              class="flex-1 h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer"
-            />
-            <span class="text-gray-800 font-medium w-12 text-right">{{ (localWeight * 100).toFixed(0) }}%</span>
+            <select [(ngModel)]="localWeight" (ngModelChange)="onLocalWeightChange($event)" class="px-2 py-1 border border-gray-300 rounded text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+              <option [value]="0.9">90%</option>
+              <option [value]="0.8">80%</option>
+              <option [value]="0.7">70%</option>
+              <option [value]="0.6">60%</option>
+              <option [value]="0.5">50%</option>
+            </select>
           </div>
           <div class="flex items-center space-x-2">
             <label class="text-gray-600 whitespace-nowrap">Web Weight:</label>
-            <input
-              type="range"
-              [(ngModel)]="webWeight"
-              min="0"
-              max="1"
-              step="0.1"
-              class="flex-1 h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer"
-            />
-            <span class="text-gray-800 font-medium w-12 text-right">{{ (webWeight * 100).toFixed(0) }}%</span>
+            <select [(ngModel)]="webWeight" (ngModelChange)="onWebWeightChange($event)" class="px-2 py-1 border border-gray-300 rounded text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+              <option [value]="0.1">10%</option>
+              <option [value]="0.2">20%</option>
+              <option [value]="0.3">30%</option>
+              <option [value]="0.4">40%</option>
+              <option [value]="0.5">50%</option>
+            </select>
           </div>
           <div class="flex items-center space-x-2">
             <label class="text-gray-600 whitespace-nowrap">Search Engine:</label>
@@ -239,45 +235,6 @@ interface HybridSearchResponse {
       overflow: hidden;
     }
     
-    /* Custom range slider styling */
-    input[type="range"] {
-      -webkit-appearance: none;
-      appearance: none;
-      background: transparent;
-      cursor: pointer;
-    }
-    
-    input[type="range"]::-webkit-slider-track {
-      background: #e5e7eb;
-      height: 8px;
-      border-radius: 4px;
-    }
-    
-    input[type="range"]::-webkit-slider-thumb {
-      -webkit-appearance: none;
-      appearance: none;
-      background: #3b82f6;
-      height: 20px;
-      width: 20px;
-      border-radius: 50%;
-      cursor: pointer;
-    }
-    
-    input[type="range"]::-moz-range-track {
-      background: #e5e7eb;
-      height: 8px;
-      border-radius: 4px;
-      border: none;
-    }
-    
-    input[type="range"]::-moz-range-thumb {
-      background: #3b82f6;
-      height: 20px;
-      width: 20px;
-      border-radius: 50%;
-      cursor: pointer;
-      border: none;
-    }
   `]
 })
 export class InternetSearchComponent implements OnInit {
@@ -350,5 +307,15 @@ export class InternetSearchComponent implements OnInit {
 
   trackByResult(index: number, result: SearchResult): string {
     return result.url;
+  }
+
+  onLocalWeightChange(value: number): void {
+    this.localWeight = value;
+    this.webWeight = 1 - value; // Ensure they add up to 1
+  }
+
+  onWebWeightChange(value: number): void {
+    this.webWeight = value;
+    this.localWeight = 1 - value; // Ensure they add up to 1
   }
 }
