@@ -1,6 +1,6 @@
 # Ethika RAG Stack - Production Ready
 
-A complete internal RAG (Retrieval Augmented Generation) stack that indexes your documents and answers questions using your local Ollama models with natural, conversational AI responses.
+A complete internal RAG (Retrieval Augmented Generation) stack with a professional Angular frontend that indexes your documents and answers questions using your local Ollama models with natural, conversational AI responses.
 
 ## 🏗️ Current Architecture
 
@@ -8,9 +8,9 @@ A complete internal RAG (Retrieval Augmented Generation) stack that indexes your
 ┌─────────────────┐    ┌─────────────────┐    ┌─────────────────┐
 │   Data Sources  │    │   RAG Stack     │    │   Local LLMs    │
 │                 │    │                 │    │                 │
-│ • File Upload   │───▶│ • Custom API    │───▶│ • Ollama        │
-│ • PDF/TXT/DOCX  │    │ • Web UI        │    │ • llama3.1:8b   │
-│ • Direct API    │    │ • FastAPI       │    │ • Direct API    │
+│ • File Upload   │───▶│ • Angular UI    │───▶│ • Ollama        │
+│ • PDF/TXT/MD    │    │ • FastAPI       │    │ • llama3.1:8b   │
+│ • Direct API    │    │ • Tailwind CSS  │    │ • Direct API    │
 │ • Bulk Import   │    │ • File Storage  │    │ • Natural AI    │
 └─────────────────┘    └─────────────────┘    └─────────────────┘
                                 │                        │
@@ -27,14 +27,17 @@ A complete internal RAG (Retrieval Augmented Generation) stack that indexes your
 
 ## ✅ Current Status: **FULLY FUNCTIONAL**
 
-- ✅ **Document Upload & Management**: Upload PDF, TXT, DOCX files via web UI
+- ✅ **Professional Angular Frontend**: Modern UI with Tailwind CSS
+- ✅ **Document Upload & Management**: Upload PDF, TXT, MD files via web UI
 - ✅ **Natural AI Responses**: Conversational, intelligent answers (no more "robot-kind" responses)
 - ✅ **PDF Text Extraction**: Full PDF content search and analysis
+- ✅ **Markdown Support**: Complete MD file processing and search
 - ✅ **Document Persistence**: Files survive container restarts
 - ✅ **Document Deletion**: Remove unwanted documents
 - ✅ **Direct Ollama Integration**: Bypasses LiteLLM for reliable AI responses
 - ✅ **Multi-Document Context**: AI can access and summarize multiple documents
 - ✅ **Real-time Processing**: Fast document indexing and query responses
+- ✅ **System Status Monitoring**: Real-time health checks for all services
 
 ## 🚀 Quick Start
 
@@ -68,8 +71,9 @@ docker-compose ps
 
 ### 2. Access the Services
 
-- **RAG Web UI**: http://localhost:3000
+- **RAG Angular Frontend**: http://localhost:4200 (Professional UI)
 - **RAG API**: http://localhost:8081
+- **Legacy Web UI**: http://localhost:3000 (Simple HTML interface)
 - **LiteLLM API**: http://localhost:4000 (optional, system uses direct Ollama)
 - **PostgreSQL**: localhost:5432
 - **Elasticsearch**: localhost:9200
@@ -107,15 +111,20 @@ curl -X POST http://localhost:8081/api/query \
 
 ## 🔌 Document Management
 
-### Web UI Features
+### Angular Frontend (Recommended)
 
-Access the RAG Web UI at http://localhost:3000:
+Access the professional RAG interface at **http://localhost:4200**:
 
-1. **Upload Documents**: Drag & drop or browse for PDF, TXT, DOCX files
+1. **Upload Documents**: Drag & drop or browse for PDF, TXT, MD files
 2. **View Document List**: See all uploaded documents with status and metadata
 3. **Delete Documents**: Remove unwanted documents with confirmation
 4. **Ask Questions**: Natural language queries with AI responses
 5. **System Status**: Real-time health monitoring of all services
+6. **Modern UI**: Professional design with Tailwind CSS
+
+### Legacy Web UI
+
+Access the simple HTML interface at **http://localhost:3000** (basic functionality)
 
 ### API Endpoints
 
@@ -152,8 +161,8 @@ The system now provides **natural, conversational responses** instead of robotic
 
 - **PDF**: Full text extraction using PyPDF2
 - **TXT**: Plain text files
-- **DOCX**: Microsoft Word documents (via text extraction)
 - **MD**: Markdown files (✅ **Tested and Working**)
+- **DOCX**: Microsoft Word documents (via text extraction)
 - **HTML**: Web content (via text extraction)
 
 ## 🔧 Configuration
@@ -176,7 +185,8 @@ DATA_DIR=/app/data
 ### Docker Compose Services
 
 - **rag-backend**: FastAPI application with document processing
-- **rag-web-ui**: Nginx serving the web interface
+- **rag-angular-frontend**: Professional Angular UI with Tailwind CSS
+- **rag-web-ui**: Legacy HTML interface (Nginx)
 - **postgres**: PostgreSQL database for metadata
 - **elasticsearch**: Search engine (configured but using file-based search)
 - **redis**: Caching layer
@@ -192,6 +202,7 @@ docker-compose ps
 
 # View logs
 docker-compose logs -f rag-backend
+docker-compose logs -f rag-angular-frontend
 docker-compose logs -f rag-web-ui
 
 # Check document status
@@ -317,6 +328,8 @@ curl -X POST http://localhost:11434/api/generate \
 - ✅ **AI Quality**: Natural, conversational responses
 - ✅ **Reliability**: 99%+ uptime with proper Ollama setup
 - ✅ **Scalability**: Handles multiple documents and complex queries
+- ✅ **UI Performance**: Fast, responsive Angular frontend
+- ✅ **System Monitoring**: Real-time status updates
 
 ### Tested Use Cases
 
@@ -340,6 +353,14 @@ This project is licensed under the MIT License - see the LICENSE file for detail
 
 ---
 
-**🎉 Your RAG system is now fully functional with natural, intelligent responses!**
+**🎉 Your RAG system is now fully functional with a professional Angular frontend and natural, intelligent responses!**
+
+**Key Features:**
+- 🎨 **Professional Angular UI** at http://localhost:4200
+- 🤖 **Natural AI Responses** powered by Ollama
+- 📄 **Full Document Support** (PDF, TXT, MD, DOCX)
+- 🔍 **Intelligent Search** across multiple documents
+- 📊 **Real-time System Monitoring**
+- 🗑️ **Document Management** with delete functionality
 
 **Need help?** Check the troubleshooting section or open an issue on GitHub.
