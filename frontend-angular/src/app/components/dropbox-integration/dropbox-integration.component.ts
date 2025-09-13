@@ -266,16 +266,25 @@ export class DropboxIntegrationComponent implements OnInit {
   }
 
   async listFiles() {
+    console.log('listFiles() method called');
     this.isLoading = true;
     this.error = '';
     this.files = [];
     
     try {
+      console.log('Calling API with path:', this.folderPath);
       const result = await this.apiService.listDropboxFiles(this.folderPath, true).toPromise();
-      if (result.files) {
+      console.log('Dropbox list files result:', result);
+      
+      if (result && result.files) {
         this.files = result.files;
-      } else if (result.error) {
+        console.log('Files loaded:', this.files.length);
+      } else if (result && result.error) {
         this.error = result.error;
+        console.error('Dropbox API error:', result.error);
+      } else {
+        console.log('No files found or unexpected response format:', result);
+        this.files = [];
       }
     } catch (error) {
       console.error('Error listing files:', error);
@@ -292,10 +301,17 @@ export class DropboxIntegrationComponent implements OnInit {
     
     try {
       const result = await this.apiService.scanAndIndexDropboxFiles(this.folderPath, this.maxFiles).toPromise();
-      if (result.files) {
+      console.log('Dropbox scan and index result:', result);
+      
+      if (result && result.files) {
         this.files = result.files;
-      } else if (result.error) {
+        console.log('Files scanned:', this.files.length);
+      } else if (result && result.error) {
         this.error = result.error;
+        console.error('Dropbox scan error:', result.error);
+      } else {
+        console.log('No files found or unexpected response format:', result);
+        this.files = [];
       }
     } catch (error) {
       console.error('Error scanning files:', error);

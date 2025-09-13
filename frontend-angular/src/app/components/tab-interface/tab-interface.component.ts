@@ -30,7 +30,7 @@ import { SystemStatusComponent } from '../system-status/system-status.component'
             *ngFor="let tab of tabs"
             (click)="setActiveTab(tab.id)"
             [class]="getTabClass(tab.id)"
-            class="flex items-center space-x-2 px-6 py-3 rounded-lg font-medium transition-all duration-200">
+            class="flex items-center justify-center space-x-2 px-6 py-3 rounded-lg font-medium transition-all duration-200">
             <svg [innerHTML]="tab.icon" class="w-5 h-5"></svg>
             <span>{{ tab.name }}</span>
           </button>
