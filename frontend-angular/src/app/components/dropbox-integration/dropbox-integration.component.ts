@@ -51,18 +51,21 @@ import { ModalComponent } from '../modal/modal.component';
           <button
             (click)="listFiles()"
             [disabled]="isLoading"
-            class="p-4 bg-gray-50 hover:bg-gray-100 rounded-lg border border-gray-200 transition-colors duration-200"
+            class="p-4 bg-gray-50 hover:bg-gray-100 rounded-lg border border-gray-200 transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <div class="flex items-center space-x-3">
               <div class="w-8 h-8 bg-blue-100 rounded-lg flex items-center justify-center">
-                <svg class="w-4 h-4 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <svg *ngIf="!isLoading" class="w-4 h-4 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2H5a2 2 0 00-2-2z"></path>
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 5a2 2 0 012-2h4a2 2 0 012 2v2H8V5z"></path>
                 </svg>
+                <svg *ngIf="isLoading" class="w-4 h-4 text-blue-600 animate-spin" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path>
+                </svg>
               </div>
               <div class="text-left">
-                <h3 class="text-sm font-medium text-gray-900">Browse Files</h3>
-                <p class="text-xs text-gray-500">View files in your Dropbox</p>
+                <h3 class="text-sm font-medium text-gray-900">{{ isLoading ? 'Loading...' : 'Browse Files' }}</h3>
+                <p class="text-xs text-gray-500">{{ isLoading ? 'Fetching files from Dropbox...' : 'View files in your Dropbox' }}</p>
               </div>
             </div>
           </button>
@@ -70,17 +73,20 @@ import { ModalComponent } from '../modal/modal.component';
           <button
             (click)="scanAndIndex()"
             [disabled]="isLoading"
-            class="p-4 bg-gray-50 hover:bg-gray-100 rounded-lg border border-gray-200 transition-colors duration-200"
+            class="p-4 bg-gray-50 hover:bg-gray-100 rounded-lg border border-gray-200 transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <div class="flex items-center space-x-3">
               <div class="w-8 h-8 bg-green-100 rounded-lg flex items-center justify-center">
-                <svg class="w-4 h-4 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <svg *ngIf="!isLoading" class="w-4 h-4 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"></path>
+                </svg>
+                <svg *ngIf="isLoading" class="w-4 h-4 text-green-600 animate-spin" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path>
                 </svg>
               </div>
               <div class="text-left">
-                <h3 class="text-sm font-medium text-gray-900">Index Files</h3>
-                <p class="text-xs text-gray-500">Scan and index for search</p>
+                <h3 class="text-sm font-medium text-gray-900">{{ isLoading ? 'Scanning...' : 'Index Files' }}</h3>
+                <p class="text-xs text-gray-500">{{ isLoading ? 'Scanning files for indexing...' : 'Scan and index for search' }}</p>
               </div>
             </div>
           </button>
@@ -149,6 +155,38 @@ import { ModalComponent } from '../modal/modal.component';
                 </button>
               </div>
             </div>
+          </div>
+        </div>
+
+        <!-- Indexing Progress -->
+        <div *ngIf="isIndexing" class="bg-blue-50 border border-blue-200 rounded-lg p-4">
+          <div class="flex items-center space-x-3 mb-4">
+            <div class="w-8 h-8 bg-blue-100 rounded-lg flex items-center justify-center">
+              <svg class="w-4 h-4 text-blue-600 animate-spin" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path>
+              </svg>
+            </div>
+            <div class="flex-1">
+              <h3 class="text-sm font-medium text-blue-800">Indexing Files</h3>
+              <p class="text-xs text-blue-700">{{ indexingStatus }}</p>
+            </div>
+            <div class="text-sm font-medium text-blue-800">
+              {{ indexedFilesCount }} / {{ totalFilesToIndex }}
+            </div>
+          </div>
+          
+          <!-- Progress Bar -->
+          <div class="w-full bg-blue-200 rounded-full h-2 mb-2">
+            <div 
+              class="bg-blue-600 h-2 rounded-full transition-all duration-300 ease-out"
+              [style.width.%]="indexingProgress">
+            </div>
+          </div>
+          
+          <!-- Progress Percentage -->
+          <div class="flex justify-between text-xs text-blue-700">
+            <span>Progress</span>
+            <span>{{ indexingProgress | number:'1.0-0' }}%</span>
           </div>
         </div>
 
@@ -224,6 +262,12 @@ export class DropboxIntegrationComponent implements OnInit {
   isConnecting: boolean = false;
   isLoading: boolean = false;
   isIndexing: boolean = false;
+  
+  // Progress tracking
+  indexingProgress: number = 0;
+  indexingStatus: string = '';
+  totalFilesToIndex: number = 0;
+  indexedFilesCount: number = 0;
   
   // Modal state
   showAuthModal: boolean = false;
@@ -325,20 +369,64 @@ export class DropboxIntegrationComponent implements OnInit {
     this.isIndexing = true;
     this.error = '';
     this.indexingResults = null;
+    this.indexingProgress = 0;
+    this.indexedFilesCount = 0;
+    this.totalFilesToIndex = Math.min(this.files.length, this.maxFiles);
+    this.indexingStatus = 'Starting indexing process...';
     
     try {
+      // Simulate progress updates since the API doesn't provide real-time progress
+      this.simulateProgress();
+      
       const result = await this.apiService.indexDropboxFilesToElasticsearch(this.folderPath, this.maxFiles).toPromise();
       this.indexingResults = result;
       
+      // Complete the progress
+      this.indexingProgress = 100;
+      this.indexedFilesCount = this.totalFilesToIndex;
+      this.indexingStatus = 'Indexing completed successfully!';
+      
       if (result.error) {
         this.error = result.error;
+        this.indexingStatus = 'Indexing completed with errors';
       }
     } catch (error) {
       console.error('Error indexing files:', error);
       this.error = 'Failed to index files to Elasticsearch';
+      this.indexingStatus = 'Indexing failed';
     } finally {
-      this.isIndexing = false;
+      // Keep the progress bar visible for a moment to show completion
+      setTimeout(() => {
+        this.isIndexing = false;
+      }, 2000);
     }
+  }
+
+  private simulateProgress() {
+    const totalSteps = 20;
+    let currentStep = 0;
+    
+    const progressInterval = setInterval(() => {
+      if (currentStep >= totalSteps || !this.isIndexing) {
+        clearInterval(progressInterval);
+        return;
+      }
+      
+      currentStep++;
+      this.indexingProgress = Math.min((currentStep / totalSteps) * 90, 90); // Cap at 90% until completion
+      this.indexedFilesCount = Math.floor((this.indexingProgress / 100) * this.totalFilesToIndex);
+      
+      // Update status messages
+      if (this.indexingProgress < 30) {
+        this.indexingStatus = 'Preparing files for indexing...';
+      } else if (this.indexingProgress < 60) {
+        this.indexingStatus = 'Processing file content...';
+      } else if (this.indexingProgress < 90) {
+        this.indexingStatus = 'Creating search indexes...';
+      } else {
+        this.indexingStatus = 'Finalizing indexing...';
+      }
+    }, 200); // Update every 200ms
   }
 
   async indexFile(file: any) {
