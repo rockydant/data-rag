@@ -20,8 +20,8 @@ class ConfigDatabase:
         """Connect to PostgreSQL database"""
         try:
             self.connection = psycopg2.connect(
-                host=os.getenv('POSTGRES_HOST', 'localhost'),
-                port=os.getenv('POSTGRES_PORT', '5433'),
+                host=os.getenv('POSTGRES_HOST', 'rag-postgres'),
+                port=os.getenv('POSTGRES_PORT', '5432'),
                 database=os.getenv('POSTGRES_DB', 'ragdb'),
                 user=os.getenv('POSTGRES_USER', 'raguser'),
                 password=os.getenv('POSTGRES_PASSWORD', 'rag_secure_password')
