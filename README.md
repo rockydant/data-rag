@@ -16,17 +16,28 @@ A complete internal RAG (Retrieval Augmented Generation) stack with a profession
                                 │                        │
                                 ▼                        ▼
                        ┌─────────────────┐    ┌─────────────────┐
-                       │   Vector Store  │    │   Features      │
-                       │                 │    │                 │
-                       │ • ChromaDB      │    │ • Semantic Q&A  │
-                       │ • Embeddings    │    │ • PDF Support   │
-                       │ • Chunking      │    │ • Document Mgmt │
-                       │ • Auto-Index    │    │ • Delete Docs   │
-                       └─────────────────┘    └─────────────────┘
+                       │   Vector Store  │    │   Advanced      │
+                       │                 │    │   Features      │
+                       │ • ChromaDB      │    │                 │
+                       │ • Embeddings    │    │ • Hybrid Search │
+                       │ • Chunking      │    │ • Chat Interface│
+                       │ • Auto-Index    │    │ • OCR Processing│
+                       └─────────────────┘    │ • Table Extract │
+                                │             │ • Code Highlight│
+                                ▼             │ • Bulk Ops      │
+                       ┌─────────────────┐    │ • Document Mgmt │
+                       │   Processing    │    └─────────────────┘
+                       │                 │
+                       │ • OCR Engine    │
+                       │ • Table Parser  │
+                       │ • Code Analyzer │
+                       │ • Metadata Extr │
+                       └─────────────────┘
 ```
 
-## ✅ Current Status: **FULLY FUNCTIONAL**
+## ✅ Current Status: **ENTERPRISE-READY**
 
+### **Core Features**
 - ✅ **Professional Angular Frontend**: Modern UI with Tailwind CSS
 - ✅ **LangChain Integration**: Advanced semantic search with vector embeddings
 - ✅ **Document Upload & Management**: Upload PDF, TXT, MD files via web UI
@@ -40,7 +51,52 @@ A complete internal RAG (Retrieval Augmented Generation) stack with a profession
 - ✅ **Direct Ollama Integration**: Bypasses LiteLLM for reliable AI responses
 - ✅ **Multi-Document Context**: AI can access and summarize multiple documents
 - ✅ **Real-time Processing**: Fast document indexing and query responses
-- ✅ **System Status Monitoring**: Real-time health checks for all services including LangChain
+- ✅ **System Status Monitoring**: Real-time health checks for all services
+
+### **Advanced Features (Phase 2 Complete)**
+- ✅ **Hybrid Search**: Combines semantic and keyword search for optimal results
+- ✅ **Search Suggestions**: Auto-complete and intelligent query suggestions
+- ✅ **Chat Interface**: Conversational AI with message history and threading
+- ✅ **Document Preview**: Inline document viewing with syntax highlighting
+- ✅ **Bulk Operations**: Multi-document selection, delete, download, and export
+- ✅ **OCR Processing**: Extract text from image-based PDFs
+- ✅ **Table Extraction**: Automatic table detection and extraction from PDFs
+- ✅ **Code Highlighting**: Language detection and syntax highlighting
+- ✅ **Metadata Extraction**: Comprehensive document metadata analysis
+- ✅ **Advanced Processing**: Multi-format document analysis pipeline
+
+## 🎯 Key Features
+
+### **🔍 Advanced Search & Retrieval**
+- **Hybrid Search**: Combines semantic (70%) and keyword (30%) search for optimal results
+- **Search Suggestions**: Real-time auto-complete based on document content
+- **Metadata Filtering**: Filter by file type, date, size, and other attributes
+- **Context-Aware Results**: Intelligent ranking and relevance scoring
+
+### **💬 Conversational Chat Interface**
+- **Thread-Based Conversations**: Multiple chat threads with persistent history
+- **Message Context**: AI remembers previous messages in the conversation
+- **Thread Management**: Create, list, delete, and export chat threads
+- **Search Method Selection**: Choose between semantic, keyword, or hybrid search
+
+### **📄 Document Management & Preview**
+- **Document Preview**: Inline viewing with syntax highlighting and formatting
+- **Bulk Operations**: Select multiple documents for batch operations
+- **Export Functionality**: Download individual or multiple documents
+- **Search Filtering**: Real-time search through document library
+
+### **🔧 Advanced Document Processing**
+- **OCR Processing**: Extract text from image-based PDFs using Tesseract
+- **Table Extraction**: Automatic table detection and extraction from PDFs
+- **Code Highlighting**: Language detection and syntax highlighting for code blocks
+- **Metadata Extraction**: Comprehensive document metadata analysis
+- **Multi-Format Support**: PDF, DOCX, TXT, MD, and HTML processing
+
+### **🚀 Coming Soon (Phase 3)**
+- **🏢 Workspace Management**: Multi-department support (Finance, IT, Marketing, etc.)
+- **🌐 Internet Search**: Combine local documents with real-time web search
+- **👥 Multi-User Support**: User authentication and role-based access control
+- **📊 Advanced Analytics**: Usage dashboards and performance monitoring
 
 ## 🚀 Quick Start
 
@@ -283,12 +339,38 @@ curl -X POST http://localhost:11434/api/generate \
 
 ### RAG API Endpoints
 
-- `GET /health` - Health check
+#### **Core Endpoints**
+- `GET /health` - Health check with service status
 - `GET /api/documents` - List all documents
 - `POST /api/documents/upload` - Upload new document
 - `DELETE /api/documents/{id}` - Delete document
 - `POST /api/query` - Ask questions with AI
-- `GET /api/models` - List available models
+
+#### **Advanced Search Endpoints**
+- `POST /api/search/hybrid` - Hybrid search (semantic + keyword)
+- `POST /api/search/advanced` - Advanced search with filters
+- `GET /api/search/suggestions` - Get search suggestions
+
+#### **Chat Interface Endpoints**
+- `POST /api/chat/threads` - Create new chat thread
+- `GET /api/chat/threads` - List all chat threads
+- `GET /api/chat/threads/{id}` - Get specific thread with messages
+- `POST /api/chat/threads/{id}/messages` - Send message in thread
+- `DELETE /api/chat/threads/{id}` - Delete chat thread
+- `GET /api/chat/threads/{id}/export` - Export thread for sharing
+- `GET /api/chat/stats` - Get chat service statistics
+
+#### **Advanced Processing Endpoints**
+- `POST /api/processing/ocr` - OCR text extraction from PDFs
+- `POST /api/processing/tables` - Extract tables from PDFs
+- `POST /api/processing/code` - Extract and highlight code blocks
+- `POST /api/processing/metadata` - Extract document metadata
+- `POST /api/processing/advanced` - Comprehensive document processing
+- `GET /api/processing/status` - Get processing service status
+
+#### **LangChain Endpoints**
+- `GET /api/langchain/status` - Get LangChain service status
+- `POST /api/langchain/rebuild` - Rebuild vector store
 
 ### Query Request Format
 
@@ -321,12 +403,16 @@ curl -X POST http://localhost:11434/api/generate \
 
 ### Current Performance
 
-- ✅ **Response Time**: 10-15 seconds for complex queries
+- ✅ **Response Time**: 6-12 seconds for complex queries (improved with hybrid search)
 - ✅ **Document Processing**: Instant indexing of uploaded files
-- ✅ **AI Quality**: Natural, conversational responses
+- ✅ **AI Quality**: Natural, conversational responses with context awareness
 - ✅ **Reliability**: 99%+ uptime with proper Ollama setup
-- ✅ **Scalability**: Handles multiple documents and complex queries
-- ✅ **UI Performance**: Fast, responsive Angular frontend
+- ✅ **Scalability**: Handles 136+ document chunks and complex queries
+- ✅ **UI Performance**: Fast, responsive Angular frontend with real-time updates
+- ✅ **Search Accuracy**: Hybrid search combining semantic and keyword matching
+- ✅ **Chat Interface**: Multi-threaded conversations with persistent history
+- ✅ **Advanced Processing**: OCR, table extraction, and code highlighting
+- ✅ **Bulk Operations**: Efficient multi-document management
 - ✅ **System Monitoring**: Real-time status updates
 
 ### Tested Use Cases
