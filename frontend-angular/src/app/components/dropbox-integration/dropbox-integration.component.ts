@@ -4,12 +4,14 @@ import { FormsModule } from '@angular/forms';
 import { ApiService } from '../../services/api.service';
 import { ModalComponent } from '../modal/modal.component';
 import { WebSocketService, ProgressUpdate } from '../../services/websocket.service';
+import { FileTreeComponent } from '../file-tree/file-tree.component';
+import { FileNode } from '../file-tree/file-tree-node.component';
 import { Subscription } from 'rxjs';
 
 @Component({
   selector: 'app-dropbox-integration',
   standalone: true,
-  imports: [CommonModule, FormsModule, ModalComponent],
+  imports: [CommonModule, FormsModule, ModalComponent, FileTreeComponent],
   template: `
     <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
       <div class="flex items-center justify-between mb-6">
@@ -140,11 +142,11 @@ import { Subscription } from 'rxjs';
           </div>
         </div>
 
-        <!-- File List -->
-        <div *ngIf="files.length > 0 && !isLoadingFiles" class="space-y-4">
+        <!-- File Tree View -->
+        <div *ngIf="showFileTree && files.length > 0 && !isLoadingFiles" class="space-y-4">
           <div class="flex items-center justify-between">
             <div>
-              <h3 class="text-sm font-medium text-gray-900">Files Found ({{ files.length }})</h3>
+              <h3 class="text-sm font-medium text-gray-900">File Structure</h3>
               <p class="text-xs text-gray-500">{{ filteredFiles.length }} supported files for indexing</p>
             </div>
             <button
@@ -156,34 +158,13 @@ import { Subscription } from 'rxjs';
             </button>
           </div>
           
-          <div class="max-h-64 overflow-y-auto space-y-2">
-            <div *ngFor="let file of files" class="flex items-center justify-between p-3 bg-white border border-gray-200 rounded-lg" 
-                 [ngClass]="{'opacity-60': !filteredFiles.includes(file)}">
-              <div class="flex items-center space-x-3">
-                <div class="w-6 h-6 bg-gray-100 rounded flex items-center justify-center text-sm">
-                  {{ getFileTypeIcon(file.name.split('.').pop() || '') }}
-                </div>
-                <div>
-                  <p class="text-sm font-medium text-gray-900">{{ file.name }}</p>
-                  <p class="text-xs text-gray-500">{{ file.path }} • {{ formatFileSize(file.size) }}</p>
-                </div>
-              </div>
-              <div class="flex items-center space-x-2">
-                <span class="px-2 py-1 text-xs rounded" 
-                      [ngClass]="filteredFiles.includes(file) ? 'bg-green-100 text-green-600' : 'bg-gray-100 text-gray-500'">
-                  {{ filteredFiles.includes(file) ? 'SUPPORTED' : 'SKIPPED' }}
-                </span>
-                <button
-                  *ngIf="filteredFiles.includes(file)"
-                  (click)="indexFile(file)"
-                  [disabled]="isIndexing"
-                  class="px-3 py-1 text-xs bg-blue-100 text-blue-600 rounded hover:bg-blue-200 disabled:opacity-50"
-                >
-                  Index
-                </button>
-              </div>
-            </div>
-          </div>
+          <!-- File Tree Component -->
+          <app-file-tree
+            [files]="files"
+            [supportedFileTypes]="supportedFileTypes"
+            (fileSelected)="onFileSelected($event)"
+            (folderSelected)="onFolderSelected($event)"
+          ></app-file-tree>
         </div>
 
         <!-- No Files State -->
@@ -317,7 +298,7 @@ import { Subscription } from 'rxjs';
     <app-modal
       [isVisible]="showIndexModal"
       title="File Indexing"
-      [message]="'Indexing ' + (selectedFile?.name || 'file') + '... (Feature coming soon)'"
+        [message]="'Indexing ' + (selectedFileForModal?.name || 'file') + '... (Feature coming soon)'"
       confirmText="OK"
       [showCancel]="false"
       (confirm)="onIndexModalConfirm()"
@@ -361,7 +342,7 @@ export class DropboxIntegrationComponent implements OnInit, OnDestroy {
   // Modal state
   showAuthModal: boolean = false;
   showIndexModal: boolean = false;
-  selectedFile: any = null;
+  selectedFileForModal: any = null;
 
   // WebSocket and real-time progress
   private websocketSubscription: Subscription | null = null;
@@ -370,6 +351,11 @@ export class DropboxIntegrationComponent implements OnInit, OnDestroy {
   isWebSocketConnected: boolean = false;
   currentFile: string = '';
   currentFileStatus: string = '';
+
+  // File tree
+  selectedFile: FileNode | null = null;
+  selectedFolder: FileNode | null = null;
+  showFileTree: boolean = false;
 
   constructor(
     private apiService: ApiService,
@@ -497,6 +483,7 @@ export class DropboxIntegrationComponent implements OnInit, OnDestroy {
       if (result && result.files) {
         this.files = result.files;
         this.filteredFiles = this.filterSupportedFiles(this.files);
+        this.showFileTree = true; // Show file tree when files are loaded
         console.log('Total files loaded:', this.files.length);
         console.log('Supported files for indexing:', this.filteredFiles.length);
       } else if (result && result.error) {
@@ -506,6 +493,7 @@ export class DropboxIntegrationComponent implements OnInit, OnDestroy {
         console.log('No files found or unexpected response format:', result);
         this.files = [];
         this.filteredFiles = [];
+        this.showFileTree = false;
       }
     } catch (error) {
       console.error('Error listing files:', error);
@@ -603,7 +591,22 @@ export class DropboxIntegrationComponent implements OnInit, OnDestroy {
     // For individual file indexing, we'd need a separate endpoint
     // For now, we'll just show a message
     this.showIndexModal = true;
+    this.selectedFileForModal = file;
+  }
+
+  onFileSelected(file: FileNode) {
     this.selectedFile = file;
+    this.selectedFolder = null;
+    console.log('File selected:', file);
+  }
+
+  onFolderSelected(folder: FileNode) {
+    this.selectedFolder = folder;
+    this.selectedFile = null;
+    console.log('Folder selected:', folder);
+    
+    // Update folder path for indexing
+    this.folderPath = folder.path;
   }
 
   formatFileSize(bytes: number): string {
@@ -648,12 +651,12 @@ export class DropboxIntegrationComponent implements OnInit, OnDestroy {
 
   onIndexModalConfirm() {
     this.showIndexModal = false;
-    this.selectedFile = null;
+    this.selectedFileForModal = null;
   }
 
   onIndexModalClose() {
     this.showIndexModal = false;
-    this.selectedFile = null;
+    this.selectedFileForModal = null;
   }
 }
 
