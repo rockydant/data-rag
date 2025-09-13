@@ -32,72 +32,96 @@ interface HybridSearchResponse {
   standalone: true,
   imports: [CommonModule, FormsModule],
   template: `
-    <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
-      <div class="flex items-center justify-between mb-6">
-        <h2 class="text-lg font-semibold text-gray-900">Internet Search</h2>
-        <div class="flex items-center space-x-2">
-          <div class="w-2 h-2 bg-green-500 rounded-full"></div>
-          <span class="text-sm text-gray-600">Hybrid Search Available</span>
+    <div class="bg-white rounded-2xl shadow-lg border border-gray-100 p-8">
+      <!-- Header -->
+      <div class="flex items-center justify-between mb-8">
+        <div class="flex items-center space-x-3">
+          <div class="p-2 bg-blue-50 rounded-xl">
+            <svg class="w-6 h-6 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
+            </svg>
+          </div>
+          <div>
+            <h2 class="text-xl font-bold text-gray-900">Internet Search</h2>
+            <p class="text-sm text-gray-500">Hybrid search across local documents and web</p>
+          </div>
+        </div>
+        <div class="flex items-center space-x-2 px-3 py-1 bg-green-50 rounded-full">
+          <div class="w-2 h-2 bg-green-500 rounded-full animate-pulse"></div>
+          <span class="text-sm font-medium text-green-700">Active</span>
         </div>
       </div>
 
       <!-- Search Form -->
-      <div class="mb-6">
-        <div class="flex space-x-4 mb-4">
-          <div class="flex-1">
+      <div class="mb-8">
+        <div class="flex space-x-3 mb-6">
+          <div class="flex-1 relative">
+            <div class="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
+              <svg class="h-5 w-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
+              </svg>
+            </div>
             <input
               type="text"
               [(ngModel)]="searchQuery"
               placeholder="Search local documents and the web..."
-              class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+              class="w-full pl-12 pr-4 py-4 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-200 text-gray-900 placeholder-gray-500 bg-gray-50 focus:bg-white"
               (keyup.enter)="performSearch()"
             />
           </div>
           <button
             (click)="performSearch()"
             [disabled]="isSearching || !searchQuery.trim()"
-            class="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-50 disabled:cursor-not-allowed"
+            class="px-8 py-4 bg-gradient-to-r from-blue-600 to-blue-700 text-white rounded-xl hover:from-blue-700 hover:to-blue-800 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-200 shadow-lg hover:shadow-xl"
           >
-            <span *ngIf="!isSearching">Search</span>
-            <span *ngIf="isSearching" class="flex items-center">
-              <svg class="animate-spin -ml-1 mr-2 h-4 w-4 text-white" fill="none" viewBox="0 0 24 24">
+            <span *ngIf="!isSearching" class="flex items-center space-x-2">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
+              </svg>
+              <span>Search</span>
+            </span>
+            <span *ngIf="isSearching" class="flex items-center space-x-2">
+              <svg class="animate-spin h-5 w-5 text-white" fill="none" viewBox="0 0 24 24">
                 <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
                 <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
               </svg>
-              Searching...
+              <span>Searching...</span>
             </span>
           </button>
         </div>
 
         <!-- Search Options -->
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 text-sm">
-          <div class="flex items-center space-x-2">
-            <label class="text-gray-600 whitespace-nowrap">Local Weight:</label>
-            <select [(ngModel)]="localWeight" (ngModelChange)="onLocalWeightChange($event)" class="px-2 py-1 border border-gray-300 rounded text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent">
-              <option [value]="0.9">90%</option>
-              <option [value]="0.8">80%</option>
-              <option [value]="0.7">70%</option>
-              <option [value]="0.6">60%</option>
-              <option [value]="0.5">50%</option>
-            </select>
-          </div>
-          <div class="flex items-center space-x-2">
-            <label class="text-gray-600 whitespace-nowrap">Web Weight:</label>
-            <select [(ngModel)]="webWeight" (ngModelChange)="onWebWeightChange($event)" class="px-2 py-1 border border-gray-300 rounded text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent">
-              <option [value]="0.1">10%</option>
-              <option [value]="0.2">20%</option>
-              <option [value]="0.3">30%</option>
-              <option [value]="0.4">40%</option>
-              <option [value]="0.5">50%</option>
-            </select>
-          </div>
-          <div class="flex items-center space-x-2">
-            <label class="text-gray-600 whitespace-nowrap">Search Engine:</label>
-            <select [(ngModel)]="searchEngine" class="px-2 py-1 border border-gray-300 rounded text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent">
-              <option value="duckduckgo">DuckDuckGo</option>
-              <option value="google">Google</option>
-              <option value="both">Both</option>
-            </select>
+        <div class="bg-gray-50 rounded-xl p-6">
+          <h3 class="text-sm font-semibold text-gray-700 mb-4 uppercase tracking-wide">Search Configuration</h3>
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div class="space-y-3">
+              <label class="block text-sm font-semibold text-gray-700">Local Weight</label>
+              <select [(ngModel)]="localWeight" (ngModelChange)="onLocalWeightChange($event)" class="w-full px-4 py-3 border border-gray-200 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white transition-all duration-200">
+                <option [value]="0.9">90% - Mostly Local</option>
+                <option [value]="0.8">80% - Primarily Local</option>
+                <option [value]="0.7">70% - Local Focused</option>
+                <option [value]="0.6">60% - Balanced Local</option>
+                <option [value]="0.5">50% - Equal Weight</option>
+              </select>
+            </div>
+            <div class="space-y-3">
+              <label class="block text-sm font-semibold text-gray-700">Web Weight</label>
+              <select [(ngModel)]="webWeight" (ngModelChange)="onWebWeightChange($event)" class="w-full px-4 py-3 border border-gray-200 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white transition-all duration-200">
+                <option [value]="0.1">10% - Minimal Web</option>
+                <option [value]="0.2">20% - Light Web</option>
+                <option [value]="0.3">30% - Moderate Web</option>
+                <option [value]="0.4">40% - Strong Web</option>
+                <option [value]="0.5">50% - Equal Weight</option>
+              </select>
+            </div>
+            <div class="space-y-3">
+              <label class="block text-sm font-semibold text-gray-700">Search Engine</label>
+              <select [(ngModel)]="searchEngine" class="w-full px-4 py-3 border border-gray-200 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white transition-all duration-200">
+                <option value="duckduckgo">DuckDuckGo - Privacy Focused</option>
+                <option value="google">Google - Comprehensive</option>
+                <option value="both">Both - Maximum Coverage</option>
+              </select>
+            </div>
           </div>
         </div>
       </div>
