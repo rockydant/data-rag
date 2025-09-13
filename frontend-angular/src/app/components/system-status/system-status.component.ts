@@ -126,6 +126,27 @@ import { SystemStatus } from '../../models/document.model';
           </div>
         </div>
 
+        <!-- LangGraph -->
+        <div class="flex items-center justify-between py-2">
+          <div class="flex items-center space-x-3">
+            <div class="w-8 h-8 bg-purple-100 rounded-lg flex items-center justify-center">
+              <svg class="w-4 h-4 text-purple-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+              </svg>
+            </div>
+            <div>
+              <p class="text-sm font-medium text-gray-900">LangGraph</p>
+              <p class="text-xs text-gray-500">Advanced Workflows</p>
+            </div>
+          </div>
+          <div class="flex items-center space-x-2">
+            <div [ngClass]="getStatusClass(systemStatus?.langgraph)"></div>
+            <span class="text-sm" [ngClass]="getStatusTextClass(systemStatus?.langgraph)">
+              {{ systemStatus?.langgraph ? 'Online' : 'Offline' }}
+            </span>
+          </div>
+        </div>
+
       <!-- Internet Search -->
       <div class="flex items-center justify-between py-2">
         <div class="flex items-center space-x-3">

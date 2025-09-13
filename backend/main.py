@@ -24,6 +24,16 @@ except ImportError as e:
     print(f"⚠️ LangChain service not available: {e}")
     LANGCHAIN_AVAILABLE = False
 
+# Import LangGraph service
+try:
+    from langgraph_service import LangGraphWorkflowService, WorkflowType
+    langgraph_service = LangGraphWorkflowService()
+    LANGGRAPH_AVAILABLE = True
+    print("✅ LangGraph service imported successfully")
+except ImportError as e:
+    print(f"⚠️ LangGraph service not available: {e}")
+    LANGGRAPH_AVAILABLE = False
+
 # Import Chat service
 try:
     from chat_service import chat_service
@@ -387,6 +397,7 @@ async def health_check():
             "elasticsearch": "healthy",
             "llm": "healthy",
             "langchain": langchain_status,
+            "langgraph": "healthy" if LANGGRAPH_AVAILABLE else "unavailable",
             "chat": chat_status,
             "advanced_processing": processing_status,
             "internet_search": internet_search_status,
@@ -1243,6 +1254,135 @@ async def delete_document_new(document_id: str):
         return {"error": f"Document with ID {document_id} not found"}
     except Exception as e:
         return {"error": f"Error deleting document: {str(e)}"}
+
+# ============================================================================
+# LangGraph Workflow API Endpoints
+# ============================================================================
+
+@app.get("/api/langgraph/status")
+async def langgraph_status():
+    """Get LangGraph service status"""
+    if not LANGGRAPH_AVAILABLE:
+        return {
+            "available": False,
+            "error": "LangGraph dependencies not installed"
+        }
+    
+    try:
+        return {
+            "available": True,
+            "workflows": {
+                "simple_qa": "Simple Q&A using LangChain",
+                "research": "Multi-step research workflow",
+                "document_analysis": "Complex document analysis",
+                "multi_source_intelligence": "Multi-source intelligence gathering",
+                "conversational": "Stateful conversational AI"
+            },
+            "status": "healthy"
+        }
+    except Exception as e:
+        return {
+            "available": True,
+            "error": str(e),
+            "status": "error"
+        }
+
+@app.post("/api/langgraph/workflow/execute")
+async def execute_workflow(request: dict):
+    """Execute a LangGraph workflow"""
+    if not LANGGRAPH_AVAILABLE:
+        return {"error": "LangGraph not available"}
+    
+    try:
+        workflow_type_str = request.get("workflow_type", "simple_qa")
+        query = request.get("query", "")
+        thread_id = request.get("thread_id")
+        
+        # Convert string to WorkflowType enum
+        workflow_type = WorkflowType(workflow_type_str)
+        
+        if not query:
+            return {"error": "Query is required"}
+        
+        result = await langgraph_service.execute_workflow(workflow_type, query, thread_id)
+        return result
+        
+    except ValueError as e:
+        return {"error": f"Invalid workflow type: {str(e)}"}
+    except Exception as e:
+        return {"error": f"Error executing workflow: {str(e)}"}
+
+@app.get("/api/langgraph/workflow/status/{thread_id}")
+async def get_workflow_status(thread_id: str):
+    """Get status of a workflow"""
+    if not LANGGRAPH_AVAILABLE:
+        return {"error": "LangGraph not available"}
+    
+    try:
+        result = langgraph_service.get_workflow_status(thread_id)
+        return result
+    except Exception as e:
+        return {"error": f"Error getting workflow status: {str(e)}"}
+
+@app.post("/api/langgraph/workflow/feedback/{thread_id}")
+async def add_workflow_feedback(thread_id: str, request: dict):
+    """Add human feedback to a workflow"""
+    if not LANGGRAPH_AVAILABLE:
+        return {"error": "LangGraph not available"}
+    
+    try:
+        feedback = request.get("feedback", "")
+        if not feedback:
+            return {"error": "Feedback is required"}
+        
+        result = langgraph_service.add_human_feedback(thread_id, feedback)
+        return result
+    except Exception as e:
+        return {"error": f"Error adding feedback: {str(e)}"}
+
+@app.get("/api/langgraph/workflows")
+async def list_workflows():
+    """List available workflows"""
+    if not LANGGRAPH_AVAILABLE:
+        return {"error": "LangGraph not available"}
+    
+    workflows = {
+        "simple_qa": {
+            "name": "Simple Q&A",
+            "description": "Direct question answering using existing LangChain",
+            "use_case": "Quick, simple questions",
+            "features": ["Fast response", "Direct answers"]
+        },
+        "research": {
+            "name": "Research Workflow",
+            "description": "Multi-step research with local docs, web search, and synthesis",
+            "use_case": "Comprehensive research tasks",
+            "features": ["Local search", "Web search", "Synthesis", "Human review"]
+        },
+        "document_analysis": {
+            "name": "Document Analysis",
+            "description": "Complex document analysis with related document discovery",
+            "use_case": "Deep document understanding",
+            "features": ["Content extraction", "Related docs", "Structure analysis", "Summary generation"]
+        },
+        "multi_source_intelligence": {
+            "name": "Multi-Source Intelligence",
+            "description": "Intelligence gathering from local docs, Dropbox, and web",
+            "use_case": "Comprehensive intelligence gathering",
+            "features": ["Local docs", "Dropbox files", "Web sources", "Source comparison", "Intelligence synthesis"]
+        },
+        "conversational": {
+            "name": "Conversational AI",
+            "description": "Stateful conversations with memory and context",
+            "use_case": "Interactive, context-aware conversations",
+            "features": ["Memory", "Context awareness", "Follow-up questions"]
+        }
+    }
+    
+    return {
+        "workflows": workflows,
+        "total": len(workflows)
+    }
 
 if __name__ == "__main__":
     import uvicorn

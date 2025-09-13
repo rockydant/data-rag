@@ -3,7 +3,7 @@
 ## 🎯 **Vision**
 Transform the current RAG stack into a production-grade, enterprise-ready system with advanced AI capabilities, semantic search, and professional user experience.
 
-## 📋 **Current Status (v4.0) - Phase 3 Complete!**
+## 📋 **Current Status (v5.0) - Phase 4 Complete!**
 - ✅ **LangChain Integration** - Full semantic search with vector embeddings
 - ✅ **ChromaDB Vector Store** - 136+ document chunks indexed
 - ✅ **Document Chunking** - Intelligent text splitting (1000 chars, 200 overlap)
@@ -29,6 +29,11 @@ Transform the current RAG stack into a production-grade, enterprise-ready system
 - ✅ **Web Content Extraction** - BeautifulSoup-based content parsing
 - ✅ **Cloud File Processing** - Automatic indexing of Dropbox files
 - ✅ **Multi-Source Search** - Search across local docs, Dropbox, and web
+- ✅ **LangGraph Workflows** - Multi-step AI workflows with human-in-the-loop
+- ✅ **Advanced Workflow Orchestration** - Complex document analysis and research pipelines
+- ✅ **Stateful Conversations** - Context-aware conversations with memory
+- ✅ **Human-in-the-Loop** - Approval workflows and quality control
+- ✅ **Hybrid Architecture** - LangChain + LangGraph working together seamlessly
 
 ## 🚀 **Roadmap Overview**
 
@@ -211,10 +216,39 @@ Transform the RAG stack into a full enterprise solution with workspace managemen
 - [ ] Security hardening
 - [ ] Compliance and audit logging
 
-## 🎊 **Phase 3 Complete - System Status**
+### **Phase 4: LangGraph Workflow Integration (v5.0) ✅ COMPLETED**
+**Timeline: 1 week** ✅ **COMPLETED**
+**Priority: HIGH**
+
+#### 4.1 LangGraph Core Setup ✅ COMPLETED
+- ✅ Add LangGraph dependencies to backend
+- ✅ Implement workflow state management with memory
+- ✅ Create hybrid LangChain + LangGraph architecture
+- ✅ Add workflow orchestration capabilities
+
+#### 4.2 Advanced Workflow Types ✅ COMPLETED
+- ✅ **Research Workflow**: Multi-step research with local + web search + synthesis
+- ✅ **Document Analysis**: Complex document processing with related document discovery
+- ✅ **Multi-Source Intelligence**: Intelligence gathering from multiple data sources
+- ✅ **Stateful Conversations**: Context-aware conversations with memory
+- ✅ **Simple Q&A**: Direct questions using existing LangChain
+
+#### 4.3 Human-in-the-Loop Features ✅ COMPLETED
+- ✅ **Approval Workflows**: Human review and feedback integration
+- ✅ **Quality Control**: Human oversight of AI-generated content
+- ✅ **Interactive Conversations**: Context-aware follow-up questions
+- ✅ **Progress Tracking**: Real-time workflow execution monitoring
+
+#### 4.4 Frontend Integration ✅ COMPLETED
+- ✅ **Advanced Workflows Component**: Professional UI for workflow selection
+- ✅ **Progress Monitoring**: Real-time workflow execution tracking
+- ✅ **Human Review Interface**: Approval and feedback mechanisms
+- ✅ **System Status**: LangGraph health monitoring
+
+## 🎊 **Phase 4 Complete - System Status**
 
 ### **✅ What's Been Achieved**
-Your RAG stack is now **enterprise-ready** with all Phase 3 features successfully implemented:
+Your RAG stack is now **enterprise-ready** with all Phase 4 features successfully implemented:
 
 - **🔍 Advanced Search**: Hybrid search combining semantic and keyword matching
 - **💬 Chat Interface**: Conversational AI with message history and threading
@@ -223,6 +257,10 @@ Your RAG stack is now **enterprise-ready** with all Phase 3 features successfull
 - **☁️ Cloud Integration**: Dropbox OAuth authentication and file synchronization
 - **🌐 Internet Search**: Real-time web search with DuckDuckGo and Google
 - **🔄 Multi-Source Search**: Combined local, cloud, and web search results
+- **🔄 LangGraph Workflows**: Multi-step AI workflows with human-in-the-loop
+- **🤝 Human-in-the-Loop**: Approval workflows and quality control
+- **🧠 Stateful Conversations**: Context-aware conversations with memory
+- **📊 Workflow Orchestration**: Advanced AI workflow management
 
 ### **📊 Current Capabilities**
 - **136+ document chunks** indexed and searchable
@@ -233,11 +271,16 @@ Your RAG stack is now **enterprise-ready** with all Phase 3 features successfull
 - **Professional UI** with Tailwind CSS and Angular 18
 - **Cloud file sync** with Dropbox integration
 - **Web search integration** with content extraction
+- **5 workflow types** with LangGraph orchestration
+- **Human-in-the-loop** approval and feedback systems
+- **Stateful conversations** with context memory
+- **Multi-step research** with automated synthesis
 
 ### **🚀 Ready for Production**
 The system is now production-ready with:
-- Comprehensive API endpoints (35+ endpoints)
+- Comprehensive API endpoints (40+ endpoints including LangGraph)
 - Advanced document processing capabilities
+- Enterprise-grade workflow orchestration
 - Professional user interface
 - Real-time monitoring and health checks
 - Bulk operations and document management
@@ -908,12 +951,14 @@ Query → Embedding → Vector Search → Metadata Filter → Reranking → Cont
 - ✅ Performance benchmarks met (6-second response times)
 - ✅ All tests passing
 
-### **Phase 3 Complete When** ✅ **ACHIEVED!**
-- ✅ Dropbox integration working with OAuth authentication
-- ✅ Internet search implemented with DuckDuckGo and Google
-- ✅ Hybrid search combining local, cloud, and web sources
-- ✅ Web content extraction and processing
-- ✅ Multi-source search capabilities
+### **Phase 4 Complete When** ✅ **ACHIEVED!**
+- ✅ LangGraph workflows implemented with 5 workflow types
+- ✅ Human-in-the-loop approval workflows working
+- ✅ Stateful conversations with context memory
+- ✅ Multi-step research workflows with synthesis
+- ✅ Advanced workflow orchestration capabilities
+- ✅ Professional frontend integration for workflows
+- ✅ Progress tracking and monitoring systems
 - ✅ Real-time status monitoring for all services
 
 ### **Project Success When**

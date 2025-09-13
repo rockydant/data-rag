@@ -37,11 +37,12 @@ A complete internal RAG (Retrieval Augmented Generation) stack with a profession
                        └─────────────────┘
 ```
 
-## ✅ Current Status: **ENTERPRISE-READY**
+## ✅ Current Status: **ENTERPRISE-READY WITH ADVANCED WORKFLOWS**
 
 ### **Core Features**
 - ✅ **Professional Angular Frontend**: Modern UI with Tailwind CSS
 - ✅ **LangChain Integration**: Advanced semantic search with vector embeddings
+- ✅ **LangGraph Workflows**: Multi-step AI workflows with human-in-the-loop
 - ✅ **Document Upload & Management**: Upload PDF, TXT, MD files via web UI
 - ✅ **Semantic AI Responses**: Conversational, intelligent answers with context-aware search
 - ✅ **Vector Database**: ChromaDB for efficient document retrieval
@@ -76,6 +77,17 @@ A complete internal RAG (Retrieval Augmented Generation) stack with a profession
 - ✅ **Multi-Source Search**: Search across local docs, Dropbox, and web
 - ✅ **Real-time Sync**: Monitor and index new Dropbox files
 - ✅ **Content Extraction**: Support for PDF, DOCX, XLSX, TXT, MD, CSV, JSON, XML, HTML
+
+### **LangGraph Workflow Integration (Phase 4 Complete)**
+- ✅ **Multi-Step Research**: Automated research workflows with local + web search
+- ✅ **Document Analysis**: Complex document processing with related document discovery
+- ✅ **Multi-Source Intelligence**: Intelligence gathering from multiple data sources
+- ✅ **Stateful Conversations**: Context-aware conversations with memory
+- ✅ **Human-in-the-Loop**: Approval workflows and human feedback integration
+- ✅ **Workflow Orchestration**: Advanced AI workflow management
+- ✅ **Progress Tracking**: Real-time workflow execution monitoring
+- ✅ **Quality Control**: Human oversight of AI-generated content
+- ✅ **Hybrid Architecture**: LangChain + LangGraph working together seamlessly
 
 ## 🎯 Key Features
 
@@ -417,6 +429,13 @@ curl -X POST http://localhost:11434/api/generate \
 #### **LangChain Endpoints**
 - `GET /api/langchain/status` - Get LangChain service status
 - `POST /api/langchain/rebuild` - Rebuild vector store
+
+#### **LangGraph Workflow Endpoints**
+- `GET /api/langgraph/status` - Get LangGraph service status
+- `GET /api/langgraph/workflows` - List available workflow types
+- `POST /api/langgraph/workflow/execute` - Execute a workflow
+- `GET /api/langgraph/workflow/status/{thread_id}` - Get workflow execution status
+- `POST /api/langgraph/workflow/feedback/{thread_id}` - Add human feedback to workflow
 
 ### Query Request Format
 

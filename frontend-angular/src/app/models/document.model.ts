@@ -40,6 +40,7 @@ export interface SystemStatus {
   elasticsearch: boolean;
   database: boolean;
   langchain: boolean;
+  langgraph: boolean;
   internetSearch: boolean;
   dropbox: boolean;
 }

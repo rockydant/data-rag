@@ -7,6 +7,7 @@ import { DocumentManagerComponent } from './components/document-manager/document
 import { SystemStatusComponent } from './components/system-status/system-status.component';
 import { InternetSearchComponent } from './components/internet-search/internet-search.component';
 import { DropboxIntegrationComponent } from './components/dropbox-integration/dropbox-integration.component';
+import { LangGraphWorkflowsComponent } from './components/langgraph-workflows/langgraph-workflows.component';
 
 @Component({
   selector: 'app-root',
@@ -19,7 +20,8 @@ import { DropboxIntegrationComponent } from './components/dropbox-integration/dr
     DocumentManagerComponent,
     SystemStatusComponent,
     InternetSearchComponent,
-    DropboxIntegrationComponent
+    DropboxIntegrationComponent,
+    LangGraphWorkflowsComponent
   ],
   template: `
     <div class="min-h-screen bg-gradient-to-br from-gray-50 to-gray-100">
@@ -35,6 +37,7 @@ import { DropboxIntegrationComponent } from './components/dropbox-integration/dr
             <!-- Sidebar -->
             <div class="space-y-6">
               <app-document-manager></app-document-manager>
+              <app-langgraph-workflows></app-langgraph-workflows>
               <app-dropbox-integration></app-dropbox-integration>
               <app-internet-search></app-internet-search>
               <app-system-status></app-system-status>

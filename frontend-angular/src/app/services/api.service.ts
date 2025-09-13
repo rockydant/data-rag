@@ -59,6 +59,7 @@ export class ApiService {
           elasticsearch: response.services?.elasticsearch === 'healthy',
           database: response.services?.database === 'healthy',
           langchain: response.services?.langchain === 'healthy',
+          langgraph: response.services?.langgraph === 'healthy',
           internetSearch: response.services?.internet_search === 'healthy',
           dropbox: response.services?.dropbox === 'healthy'
         };
@@ -186,5 +187,26 @@ export class ApiService {
     
     console.error('API Error:', errorMessage);
     return throwError(() => new Error(errorMessage));
+  }
+
+  // LangGraph Workflow Methods
+  getLangGraphStatus() {
+    return this.http.get<any>(`${this.baseUrl}/api/langgraph/status`);
+  }
+
+  getLangGraphWorkflows() {
+    return this.http.get<any>(`${this.baseUrl}/api/langgraph/workflows`);
+  }
+
+  executeLangGraphWorkflow(request: any) {
+    return this.http.post<any>(`${this.baseUrl}/api/langgraph/workflow/execute`, request);
+  }
+
+  getWorkflowStatus(threadId: string) {
+    return this.http.get<any>(`${this.baseUrl}/api/langgraph/workflow/status/${threadId}`);
+  }
+
+  addWorkflowFeedback(threadId: string, feedback: string) {
+    return this.http.post<any>(`${this.baseUrl}/api/langgraph/workflow/feedback/${threadId}`, { feedback });
   }
 }
