@@ -57,7 +57,8 @@ export class ApiService {
           backend: response.status === 'healthy',
           litellm: response.services?.llm === 'healthy',
           elasticsearch: response.services?.elasticsearch === 'healthy',
-          database: response.services?.database === 'healthy'
+          database: response.services?.database === 'healthy',
+          langchain: response.services?.langchain === 'healthy'
         };
         console.log('Mapped status:', status);
         return status;

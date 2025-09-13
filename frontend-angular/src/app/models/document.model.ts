@@ -38,4 +38,5 @@ export interface SystemStatus {
   litellm: boolean;
   elasticsearch: boolean;
   database: boolean;
+  langchain: boolean;
 }

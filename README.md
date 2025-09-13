@@ -10,17 +10,17 @@ A complete internal RAG (Retrieval Augmented Generation) stack with a profession
 │                 │    │                 │    │                 │
 │ • File Upload   │───▶│ • Angular UI    │───▶│ • Ollama        │
 │ • PDF/TXT/MD    │    │ • FastAPI       │    │ • llama3.1:8b   │
-│ • Direct API    │    │ • Tailwind CSS  │    │ • Direct API    │
-│ • Bulk Import   │    │ • File Storage  │    │ • Natural AI    │
+│ • Direct API    │    │ • LangChain     │    │ • Direct API    │
+│ • Bulk Import   │    │ • Tailwind CSS  │    │ • Natural AI    │
 └─────────────────┘    └─────────────────┘    └─────────────────┘
                                 │                        │
                                 ▼                        ▼
                        ┌─────────────────┐    ┌─────────────────┐
-                       │   Storage       │    │   Features      │
+                       │   Vector Store  │    │   Features      │
                        │                 │    │                 │
-                       │ • File System   │    │ • Natural Q&A   │
-                       │ • In-Memory     │    │ • PDF Support   │
-                       │ • Persistent    │    │ • Document Mgmt │
+                       │ • ChromaDB      │    │ • Semantic Q&A  │
+                       │ • Embeddings    │    │ • PDF Support   │
+                       │ • Chunking      │    │ • Document Mgmt │
                        │ • Auto-Index    │    │ • Delete Docs   │
                        └─────────────────┘    └─────────────────┘
 ```
@@ -28,8 +28,11 @@ A complete internal RAG (Retrieval Augmented Generation) stack with a profession
 ## ✅ Current Status: **FULLY FUNCTIONAL**
 
 - ✅ **Professional Angular Frontend**: Modern UI with Tailwind CSS
+- ✅ **LangChain Integration**: Advanced semantic search with vector embeddings
 - ✅ **Document Upload & Management**: Upload PDF, TXT, MD files via web UI
-- ✅ **Natural AI Responses**: Conversational, intelligent answers (no more "robot-kind" responses)
+- ✅ **Semantic AI Responses**: Conversational, intelligent answers with context-aware search
+- ✅ **Vector Database**: ChromaDB for efficient document retrieval
+- ✅ **Document Chunking**: Intelligent text splitting for better context
 - ✅ **PDF Text Extraction**: Full PDF content search and analysis
 - ✅ **Markdown Support**: Complete MD file processing and search
 - ✅ **Document Persistence**: Files survive container restarts
@@ -37,7 +40,7 @@ A complete internal RAG (Retrieval Augmented Generation) stack with a profession
 - ✅ **Direct Ollama Integration**: Bypasses LiteLLM for reliable AI responses
 - ✅ **Multi-Document Context**: AI can access and summarize multiple documents
 - ✅ **Real-time Processing**: Fast document indexing and query responses
-- ✅ **System Status Monitoring**: Real-time health checks for all services
+- ✅ **System Status Monitoring**: Real-time health checks for all services including LangChain
 
 ## 🚀 Quick Start
 
@@ -357,10 +360,12 @@ This project is licensed under the MIT License - see the LICENSE file for detail
 
 **Key Features:**
 - 🎨 **Professional Angular UI** at http://localhost:4200
+- 🧠 **LangChain Semantic Search** with vector embeddings
 - 🤖 **Natural AI Responses** powered by Ollama
 - 📄 **Full Document Support** (PDF, TXT, MD, DOCX)
-- 🔍 **Intelligent Search** across multiple documents
-- 📊 **Real-time System Monitoring**
+- 🔍 **Intelligent Search** across multiple documents with context awareness
+- 📊 **Real-time System Monitoring** including LangChain status
 - 🗑️ **Document Management** with delete functionality
+- ⚡ **Vector Database** for efficient document retrieval
 
 **Need help?** Check the troubleshooting section or open an issue on GitHub.

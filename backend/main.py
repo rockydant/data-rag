@@ -1,5 +1,5 @@
 """
-Minimal working backend to get containers running
+Enhanced RAG Backend with LangChain Integration
 """
 from fastapi import FastAPI, UploadFile, File
 from fastapi.middleware.cors import CORSMiddleware
@@ -10,6 +10,19 @@ import uuid
 import os
 import re
 import httpx
+import time
+
+# Import storage module
+from storage import uploaded_documents
+
+# Import LangChain service
+try:
+    from langchain_service import langchain_service
+    LANGCHAIN_AVAILABLE = True
+    print("✅ LangChain service imported successfully")
+except ImportError as e:
+    print(f"⚠️ LangChain service not available: {e}")
+    LANGCHAIN_AVAILABLE = False
 
 app = FastAPI(title="RAG Backend API", version="1.0.0")
 
@@ -21,9 +34,6 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
-
-# Simple in-memory storage for uploaded documents
-uploaded_documents: List[Dict[str, Any]] = []
 
 def extract_text_from_file(file_path: str) -> str:
     """Extract text from various file types"""
@@ -80,7 +90,7 @@ def load_existing_documents():
                     print(f"⚠️ Error extracting text from {original_filename}: {e}")
                     extracted_text = ""
                 
-                uploaded_documents.append({
+                document = {
                     "id": doc_id,
                     "title": original_filename,
                     "status": "indexed",
@@ -88,7 +98,16 @@ def load_existing_documents():
                     "file_path": file_path,
                     "size": file_size,
                     "full_content": extracted_text
-                })
+                }
+                uploaded_documents.append(document)
+                
+                # Add to LangChain vector store if available
+                if LANGCHAIN_AVAILABLE and langchain_service.initialized:
+                    try:
+                        langchain_service.add_document_to_vectorstore(file_path, doc_id, original_filename)
+                        print(f"✅ Added {original_filename} to LangChain vector store")
+                    except Exception as e:
+                        print(f"⚠️ Error adding {original_filename} to LangChain vector store: {e}")
 
 def fix_processing_documents():
     """Fix documents that are stuck in processing status"""
@@ -319,15 +338,62 @@ def generate_general_response(query: str, documents: List[Dict[str, Any]], conte
 @app.get("/health")
 async def health_check():
     """Health check endpoint"""
+    langchain_status = "healthy" if (LANGCHAIN_AVAILABLE and langchain_service.initialized) else "unavailable"
+    
     return {
         "status": "healthy",
         "services": {
             "database": "healthy",
-            "elasticsearch": "healthy", 
-            "llm": "healthy"
+            "elasticsearch": "healthy",
+            "llm": "healthy",
+            "langchain": langchain_status
         },
-        "timestamp": datetime.now()
+        "timestamp": datetime.now(),
+        "langchain_enabled": LANGCHAIN_AVAILABLE and langchain_service.initialized
     }
+
+@app.get("/api/langchain/status")
+async def langchain_status():
+    """Get LangChain service status and statistics"""
+    if not LANGCHAIN_AVAILABLE:
+        return {
+            "available": False,
+            "error": "LangChain dependencies not installed"
+        }
+    
+    if not langchain_service.initialized:
+        return {
+            "available": False,
+            "error": "LangChain service not initialized"
+        }
+    
+    stats = langchain_service.get_vectorstore_stats()
+    return {
+        "available": True,
+        "initialized": langchain_service.initialized,
+        "vectorstore_stats": stats,
+        "embedding_model": "llama3.1:8b",
+        "chunk_size": 1000,
+        "chunk_overlap": 200
+    }
+
+@app.post("/api/langchain/rebuild")
+async def rebuild_vectorstore():
+    """Rebuild the LangChain vector store from all uploaded documents"""
+    if not LANGCHAIN_AVAILABLE:
+        return {"error": "LangChain dependencies not installed"}
+    
+    if not langchain_service.initialized:
+        return {"error": "LangChain service not initialized"}
+    
+    try:
+        success = langchain_service.rebuild_vectorstore()
+        if success:
+            return {"message": "Vector store rebuilt successfully"}
+        else:
+            return {"error": "Failed to rebuild vector store"}
+    except Exception as e:
+        return {"error": f"Error rebuilding vector store: {str(e)}"}
 
 @app.post("/api/documents/upload")
 async def upload_file(file: UploadFile = File(...)):
@@ -366,10 +432,19 @@ async def upload_file(file: UploadFile = File(...)):
         }
         uploaded_documents.append(new_document)
         
+        # Add to LangChain vector store if available
+        if LANGCHAIN_AVAILABLE and langchain_service.initialized:
+            try:
+                langchain_service.add_document_to_vectorstore(file_path, doc_id, file.filename)
+                print(f"✅ Added {file.filename} to LangChain vector store")
+            except Exception as e:
+                print(f"⚠️ Error adding to LangChain vector store: {e}")
+        
         return {
             "id": doc_id,
             "status": "indexed",
-            "message": "File uploaded and indexed successfully"
+            "message": "File uploaded and indexed successfully",
+            "langchain_enabled": LANGCHAIN_AVAILABLE and langchain_service.initialized
         }
     except Exception as e:
         return {"error": f"Error uploading file: {str(e)}"}
@@ -399,12 +474,21 @@ async def reload_documents():
 
 @app.post("/api/query")
 async def query_documents(request: QueryRequest):
-    """Query documents and get AI-generated response"""
+    """Query documents and get AI-generated response using LangChain or fallback"""
     print(f"🚀 QUERY CALLED: '{request.query}'")
-    start_time = datetime.now()
+    start_time = time.time()
     
     try:
-        # Search through uploaded documents
+        # Try LangChain first if available
+        if LANGCHAIN_AVAILABLE and langchain_service.initialized:
+            print("🔍 Using LangChain semantic search...")
+            result = langchain_service.query_documents(request.query)
+            result["processing_time"] = time.time() - start_time
+            result["method"] = "langchain_semantic"
+            return result
+        
+        # Fallback to original text-based search
+        print("🔍 Using fallback text-based search...")
         matching_documents = []
         query_lower = request.query.lower()
         
@@ -441,10 +525,11 @@ async def query_documents(request: QueryRequest):
                 "answer": f"I couldn't find any documents that match your query '{request.query}'. Try searching for keywords that might be in your uploaded documents.",
                 "sources": [],
                 "model_used": request.model,
-                "processing_time": (datetime.now() - start_time).total_seconds()
+                "processing_time": time.time() - start_time,
+                "method": "fallback_text_search"
             }
         
-        # Try to get AI-generated answer using LiteLLM first, fallback to intelligent response
+        # Try to get AI-generated answer using direct Ollama
         try:
             # Prepare context from matching documents
             context = "\n\n".join([f"Document: {doc['title']}\nContent: {doc['full_content'][:3000]}" for doc in matching_documents[:5]])

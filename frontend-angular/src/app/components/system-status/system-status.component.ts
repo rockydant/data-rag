@@ -104,6 +104,27 @@ import { SystemStatus } from '../../models/document.model';
             </span>
           </div>
         </div>
+
+        <!-- LangChain -->
+        <div class="flex items-center justify-between py-2">
+          <div class="flex items-center space-x-3">
+            <div class="w-8 h-8 bg-indigo-100 rounded-lg flex items-center justify-center">
+              <svg class="w-4 h-4 text-indigo-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path>
+              </svg>
+            </div>
+            <div>
+              <p class="text-sm font-medium text-gray-900">LangChain</p>
+              <p class="text-xs text-gray-500">Semantic Search</p>
+            </div>
+          </div>
+          <div class="flex items-center space-x-2">
+            <div [ngClass]="getStatusClass(systemStatus?.langchain)"></div>
+            <span class="text-sm" [ngClass]="getStatusTextClass(systemStatus?.langchain)">
+              {{ systemStatus?.langchain ? 'Online' : 'Offline' }}
+            </span>
+          </div>
+        </div>
       </div>
 
       <!-- Last Updated -->
@@ -157,13 +178,7 @@ export class SystemStatusComponent implements OnInit, OnDestroy {
     this.apiService.getSystemStatus().subscribe({
       next: (status) => {
         console.log('Received status:', status);
-        // Temporary fix: Force all services to show as online since backend reports them as healthy
-        this.systemStatus = {
-          backend: true,
-          litellm: true,
-          elasticsearch: true,
-          database: true
-        };
+        this.systemStatus = status;
         this.lastUpdated = new Date();
         this.errorMessage = '';
       },
