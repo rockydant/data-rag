@@ -25,6 +25,34 @@ app.add_middleware(
 # Simple in-memory storage for uploaded documents
 uploaded_documents: List[Dict[str, Any]] = []
 
+def extract_text_from_file(file_path: str) -> str:
+    """Extract text from various file types"""
+    try:
+        if file_path.lower().endswith('.pdf'):
+            # For PDF files, try to extract text using PyPDF2
+            try:
+                import PyPDF2
+                with open(file_path, 'rb') as file:
+                    pdf_reader = PyPDF2.PdfReader(file)
+                    text = ""
+                    for page in pdf_reader.pages:
+                        text += page.extract_text() + "\n"
+                    return text.strip()
+            except Exception as e:
+                print(f"Error reading PDF {file_path}: {e}")
+                return ""
+        elif file_path.lower().endswith('.md'):
+            # For Markdown files, read as text
+            with open(file_path, 'r', encoding='utf-8') as file:
+                return file.read()
+        else:
+            # For other files (txt, etc.), read as text
+            with open(file_path, 'r', encoding='utf-8') as file:
+                return file.read()
+    except Exception as e:
+        print(f"Error reading file {file_path}: {e}")
+        return ""
+
 def load_existing_documents():
     """Load existing documents from the data directory"""
     global uploaded_documents
@@ -44,53 +72,52 @@ def load_existing_documents():
                 file_path = os.path.join(data_dir, filename)
                 file_size = os.path.getsize(file_path)
                 
+                # Extract text content
+                try:
+                    extracted_text = extract_text_from_file(file_path)
+                    print(f"✅ Loaded existing document: {original_filename} ({len(extracted_text)} chars)")
+                except Exception as e:
+                    print(f"⚠️ Error extracting text from {original_filename}: {e}")
+                    extracted_text = ""
+                
                 uploaded_documents.append({
                     "id": doc_id,
                     "title": original_filename,
                     "status": "indexed",
                     "created_at": datetime.now().isoformat(),
                     "file_path": file_path,
-                    "size": file_size
+                    "size": file_size,
+                    "full_content": extracted_text
                 })
+
+def fix_processing_documents():
+    """Fix documents that are stuck in processing status"""
+    for doc in uploaded_documents:
+        if doc.get('status') == 'processing':
+            try:
+                # Extract text content if not already done
+                if 'full_content' not in doc:
+                    extracted_text = extract_text_from_file(doc['file_path'])
+                    doc['full_content'] = extracted_text
+                    print(f"✅ Fixed processing document: {doc['title']} ({len(extracted_text)} chars)")
+                
+                # Update status to indexed
+                doc['status'] = 'indexed'
+            except Exception as e:
+                print(f"⚠️ Error fixing document {doc['title']}: {e}")
+                doc['status'] = 'error'
 
 # Load existing documents on startup
 load_existing_documents()
+
+# Fix any documents stuck in processing status
+fix_processing_documents()
 
 class QueryRequest(BaseModel):
     query: str
     model: str = "llama3.1:8b"
     max_results: int = 5
 
-def extract_text_from_file(file_path: str) -> str:
-    """Extract text from various file types"""
-    try:
-        if file_path.lower().endswith('.pdf'):
-            # For PDF files, try to extract text using PyPDF2
-            try:
-                import PyPDF2
-                with open(file_path, 'rb') as file:
-                    pdf_reader = PyPDF2.PdfReader(file)
-                    text = ""
-                    for page in pdf_reader.pages:
-                        text += page.extract_text() + "\n"
-                    return text.strip()
-            except ImportError:
-                return f"PDF file: {os.path.basename(file_path)} (PDF text extraction not available)"
-            except Exception as e:
-                return f"PDF file: {os.path.basename(file_path)} (Error reading PDF: {str(e)})"
-        elif file_path.lower().endswith('.md'):
-            # For Markdown files, read as text
-            try:
-                with open(file_path, 'r', encoding='utf-8') as f:
-                    return f.read()
-            except Exception as e:
-                return f"Markdown file: {os.path.basename(file_path)} (Error reading MD: {str(e)})"
-        else:
-            # For text files and other formats
-            with open(file_path, 'r', encoding='utf-8') as f:
-                return f.read()
-    except Exception as e:
-        return f"Error reading file: {str(e)}"
 
 def search_in_text(text: str, query: str) -> bool:
     """Check if query matches text (case-insensitive, partial matching)"""
@@ -319,21 +346,30 @@ async def upload_file(file: UploadFile = File(...)):
             content = await file.read()
             buffer.write(content)
         
-        # Add document to our storage
+        # Extract text content from the file
+        try:
+            extracted_text = extract_text_from_file(file_path)
+            print(f"✅ Extracted {len(extracted_text)} characters from {file.filename}")
+        except Exception as e:
+            print(f"⚠️ Error extracting text from {file.filename}: {e}")
+            extracted_text = ""
+        
+        # Add document to our storage with indexed status
         new_document = {
             "id": doc_id,
             "title": file.filename,
-            "status": "processing",
+            "status": "indexed",
             "created_at": datetime.now().isoformat(),
             "file_path": file_path,
-            "size": len(content)
+            "size": len(content),
+            "full_content": extracted_text
         }
         uploaded_documents.append(new_document)
         
         return {
             "id": doc_id,
-            "status": "processing",
-            "message": "File uploaded successfully"
+            "status": "indexed",
+            "message": "File uploaded and indexed successfully"
         }
     except Exception as e:
         return {"error": f"Error uploading file: {str(e)}"}
@@ -345,6 +381,21 @@ async def list_documents():
         "documents": uploaded_documents,
         "total": len(uploaded_documents)
     }
+
+@app.post("/api/documents/reload")
+async def reload_documents():
+    """Manually reload all documents from the data directory"""
+    try:
+        global uploaded_documents
+        uploaded_documents.clear()
+        load_existing_documents()
+        fix_processing_documents()
+        return {
+            "message": f"Reloaded {len(uploaded_documents)} documents",
+            "documents": uploaded_documents
+        }
+    except Exception as e:
+        return {"error": f"Error reloading documents: {str(e)}"}
 
 @app.post("/api/query")
 async def query_documents(request: QueryRequest):
