@@ -110,24 +110,6 @@ services:
       timeout: 10s
       retries: 5
 
-  # Simple Web UI - Static HTML interface
-  rag-web:
-    image: nginx:alpine
-    container_name: rag-web
-    restart: unless-stopped
-    depends_on:
-      rag-backend:
-        condition: service_healthy
-    ports:
-      - "3000:80"
-    volumes:
-      - ./web-ui:/usr/share/nginx/html
-    healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:80"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
-
   # Angular Frontend - Professional UI
   rag-angular-frontend:
     build:

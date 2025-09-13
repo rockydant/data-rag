@@ -76,7 +76,6 @@ docker-compose ps
 
 - **RAG Angular Frontend**: http://localhost:4200 (Professional UI)
 - **RAG API**: http://localhost:8081
-- **Legacy Web UI**: http://localhost:3000 (Simple HTML interface)
 - **LiteLLM API**: http://localhost:4000 (optional, system uses direct Ollama)
 - **PostgreSQL**: localhost:5432
 - **Elasticsearch**: localhost:9200
@@ -124,10 +123,6 @@ Access the professional RAG interface at **http://localhost:4200**:
 4. **Ask Questions**: Natural language queries with AI responses
 5. **System Status**: Real-time health monitoring of all services
 6. **Modern UI**: Professional design with Tailwind CSS
-
-### Legacy Web UI
-
-Access the simple HTML interface at **http://localhost:3000** (basic functionality)
 
 ### API Endpoints
 
