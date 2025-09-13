@@ -15,6 +15,13 @@ import openpyxl
 from io import BytesIO
 from config_database import config_db
 
+# Import Elasticsearch client
+try:
+    from elasticsearch import Elasticsearch
+    es = Elasticsearch([{'host': 'rag-elasticsearch', 'port': 9200}])
+except ImportError:
+    es = None
+
 class DropboxService:
     """
     Service for integrating with Dropbox API to scan, download, and index files.
@@ -493,6 +500,9 @@ class DropboxService:
     async def _index_single_file_async(self, file_data: dict) -> Dict[str, Any]:
         """Index a single file to Elasticsearch asynchronously"""
         try:
+            if not es:
+                return {"success": False, "error": "Elasticsearch client not available"}
+            
             # Prepare document for Elasticsearch
             doc = {
                 "id": file_data["id"],

@@ -48,31 +48,31 @@ import { ModalComponent } from '../modal/modal.component';
       <div *ngIf="dropboxStatus?.connected" class="space-y-6">
         <!-- Quick Actions -->
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <button
-            (click)="listFiles()"
-            [disabled]="isLoading"
-            class="p-4 bg-gray-50 hover:bg-gray-100 rounded-lg border border-gray-200 transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            <div class="flex items-center space-x-3">
-              <div class="w-8 h-8 bg-blue-100 rounded-lg flex items-center justify-center">
-                <svg *ngIf="!isLoading" class="w-4 h-4 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2H5a2 2 0 00-2-2z"></path>
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 5a2 2 0 012-2h4a2 2 0 012 2v2H8V5z"></path>
-                </svg>
-                <svg *ngIf="isLoading" class="w-4 h-4 text-blue-600 animate-spin" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path>
-                </svg>
-              </div>
-              <div class="text-left">
-                <h3 class="text-sm font-medium text-gray-900">{{ isLoading ? 'Loading...' : 'Browse Files' }}</h3>
-                <p class="text-xs text-gray-500">{{ isLoading ? 'Fetching files from Dropbox...' : 'View files in your Dropbox' }}</p>
-              </div>
+        <button
+          (click)="listFiles()"
+          [disabled]="isLoadingFiles"
+          class="p-4 bg-gray-50 hover:bg-gray-100 rounded-lg border border-gray-200 transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
+        >
+          <div class="flex items-center space-x-3">
+            <div class="w-8 h-8 bg-blue-100 rounded-lg flex items-center justify-center">
+              <svg *ngIf="!isLoadingFiles" class="w-4 h-4 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2H5a2 2 0 00-2-2z"></path>
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 5a2 2 0 012-2h4a2 2 0 012 2v2H8V5z"></path>
+              </svg>
+              <svg *ngIf="isLoadingFiles" class="w-4 h-4 text-blue-600 animate-spin" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path>
+              </svg>
             </div>
-          </button>
+            <div class="text-left">
+              <h3 class="text-sm font-medium text-gray-900">{{ isLoadingFiles ? 'Loading Files...' : 'Browse Files' }}</h3>
+              <p class="text-xs text-gray-500">{{ isLoadingFiles ? 'Fetching files from Dropbox...' : 'View files in your Dropbox' }}</p>
+            </div>
+          </div>
+        </button>
 
           <button
             (click)="scanAndIndex()"
-            [disabled]="isLoading"
+            [disabled]="isLoading || isLoadingFiles"
             class="p-4 bg-gray-50 hover:bg-gray-100 rounded-lg border border-gray-200 transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <div class="flex items-center space-x-3">
@@ -118,8 +118,28 @@ import { ModalComponent } from '../modal/modal.component';
           </div>
         </div>
 
+        <!-- Loading Files State -->
+        <div *ngIf="isLoadingFiles" class="bg-blue-50 border border-blue-200 rounded-lg p-6">
+          <div class="flex items-center space-x-4">
+            <div class="w-10 h-10 bg-blue-100 rounded-lg flex items-center justify-center">
+              <svg class="w-5 h-5 text-blue-600 animate-spin" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path>
+              </svg>
+            </div>
+            <div class="flex-1">
+              <h3 class="text-lg font-medium text-blue-800">Loading Dropbox Files</h3>
+              <p class="text-sm text-blue-700">Fetching files from your Dropbox account...</p>
+              <div class="mt-2">
+                <div class="w-full bg-blue-200 rounded-full h-2">
+                  <div class="bg-blue-600 h-2 rounded-full animate-pulse" style="width: 60%"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
         <!-- File List -->
-        <div *ngIf="files.length > 0" class="space-y-4">
+        <div *ngIf="files.length > 0 && !isLoadingFiles" class="space-y-4">
           <div class="flex items-center justify-between">
             <div>
               <h3 class="text-sm font-medium text-gray-900">Files Found ({{ files.length }})</h3>
@@ -162,6 +182,25 @@ import { ModalComponent } from '../modal/modal.component';
               </div>
             </div>
           </div>
+        </div>
+
+        <!-- No Files State -->
+        <div *ngIf="files.length === 0 && !isLoadingFiles && !error" class="bg-gray-50 border border-gray-200 rounded-lg p-6 text-center">
+          <div class="w-12 h-12 bg-gray-100 rounded-lg flex items-center justify-center mx-auto mb-4">
+            <svg class="w-6 h-6 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2H5a2 2 0 00-2-2z"></path>
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 5a2 2 0 012-2h4a2 2 0 012 2v2H8V5z"></path>
+            </svg>
+          </div>
+          <h3 class="text-lg font-medium text-gray-900 mb-2">No Files Found</h3>
+          <p class="text-sm text-gray-500 mb-4">Click "Browse Files" to load files from your Dropbox account.</p>
+          <button
+            (click)="listFiles()"
+            [disabled]="isLoadingFiles"
+            class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            Browse Files
+          </button>
         </div>
 
         <!-- Indexing Progress -->
@@ -287,6 +326,7 @@ export class DropboxIntegrationComponent implements OnInit {
   isConnecting: boolean = false;
   isLoading: boolean = false;
   isIndexing: boolean = false;
+  isLoadingFiles: boolean = false;
   
   // Progress tracking
   indexingProgress: number = 0;
@@ -347,7 +387,7 @@ export class DropboxIntegrationComponent implements OnInit {
 
   async listFiles() {
     console.log('listFiles() method called');
-    this.isLoading = true;
+    this.isLoadingFiles = true;
     this.error = '';
     this.files = [];
     this.filteredFiles = [];
@@ -374,7 +414,7 @@ export class DropboxIntegrationComponent implements OnInit {
       console.error('Error listing files:', error);
       this.error = 'Failed to list Dropbox files';
     } finally {
-      this.isLoading = false;
+      this.isLoadingFiles = false;
     }
   }
 
