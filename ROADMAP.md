@@ -342,6 +342,7 @@ The system is now production-ready with:
 #### **Cloud & Collaboration**
 - [ ] **Google Drive**: Docs, Sheets, Slides, Forms
 - [ ] **Microsoft 365**: Word, Excel, PowerPoint, OneNote
+- [ ] **Dropbox**: Files, folders, shared links, Paper documents
 - [ ] **Notion**: Notion pages and databases
 - [ ] **Confluence**: Confluence pages and spaces
 - [ ] **SharePoint**: SharePoint documents and lists
@@ -374,6 +375,7 @@ The system is now production-ready with:
 - [ ] **E-books**: EPUB, MOBI support
 
 #### **Phase 4: Cloud & Collaboration (Week 7-8)**
+- [ ] **Dropbox Integration**: File sync, folder monitoring, automatic indexing
 - [ ] **Google Workspace**: API integration
 - [ ] **Microsoft 365**: API integration
 - [ ] **Notion**: API integration
@@ -440,13 +442,91 @@ notion-client==2.2.1
 - **Archives**: Recursive content extraction
 - **Cloud Docs**: Real-time sync and updates
 
+### **📁 Dropbox Integration & Auto-Indexing**
+
+#### **Dropbox Features**
+- [ ] **OAuth Authentication**: Secure Dropbox account connection
+- [ ] **Folder Selection**: Choose specific folders to monitor
+- [ ] **Real-time Sync**: Automatic file detection and processing
+- [ ] **File Monitoring**: Watch for new, modified, or deleted files
+- [ ] **Batch Processing**: Process existing files in selected folders
+- [ ] **Selective Sync**: Include/exclude specific file types or folders
+- [ ] **Shared Links**: Process shared Dropbox links and folders
+- [ ] **Dropbox Paper**: Extract content from Dropbox Paper documents
+- [ ] **Version History**: Track file changes and updates
+- [ ] **Conflict Resolution**: Handle file conflicts and duplicates
+
+#### **Auto-Indexing Pipeline**
+```
+┌─────────────────┐    ┌─────────────────┐    ┌─────────────────┐
+│   Dropbox API   │───▶│   File Monitor  │───▶│   Auto-Process  │
+│                 │    │                 │    │                 │
+│ • OAuth Auth    │    │ • Webhook Events│    │ • Download      │
+│ • Folder List   │    │ • Polling       │    │ • Extract Text  │
+│ • File Metadata │    │ • Change Detect │    │ • Generate Embed│
+└─────────────────┘    └─────────────────┘    └─────────────────┘
+                                │                        │
+                                ▼                        ▼
+                       ┌─────────────────┐    ┌─────────────────┐
+                       │   Index Update  │───▶│   Search Ready  │
+                       │                 │    │                 │
+                       │ • Vector Store  │    │ • Query Ready   │
+                       │ • Metadata      │    │ • Real-time     │
+                       │ • Status Track  │    │ • Available     │
+                       └─────────────────┘    └─────────────────┘
+```
+
+#### **Dropbox API Integration**
+```python
+# Required Dependencies
+dropbox==11.36.2
+dropbox-sdk==11.36.2
+watchdog==3.0.0
+schedule==1.2.0
+
+# Key Features
+- OAuth 2.0 authentication
+- File and folder listing
+- File download and upload
+- Webhook notifications
+- Shared link processing
+- Paper document extraction
+```
+
+#### **Implementation Phases**
+
+##### **Phase 1: Basic Dropbox Connection (Week 1)**
+- [ ] **OAuth Setup**: Dropbox app registration and authentication
+- [ ] **Folder Selection**: UI for choosing folders to sync
+- [ ] **File Listing**: Display Dropbox files in the interface
+- [ ] **Manual Sync**: Button to manually sync selected folders
+
+##### **Phase 2: Auto-Processing (Week 2)**
+- [ ] **File Monitoring**: Watch for new and modified files
+- [ ] **Auto-Download**: Download new files automatically
+- [ ] **Auto-Index**: Process and index downloaded files
+- [ ] **Status Tracking**: Show sync status for each file
+
+##### **Phase 3: Advanced Features (Week 3)**
+- [ ] **Webhook Integration**: Real-time file change notifications
+- [ ] **Batch Processing**: Process existing files in folders
+- [ ] **Selective Sync**: Include/exclude file types
+- [ ] **Shared Links**: Process shared Dropbox links
+
+##### **Phase 4: Enterprise Features (Week 4)**
+- [ ] **Team Folders**: Support for Dropbox Business team folders
+- [ ] **Paper Integration**: Extract content from Dropbox Paper
+- [ ] **Version History**: Track file changes over time
+- [ ] **Conflict Resolution**: Handle file conflicts intelligently
+
 ### **🎯 Priority Implementation Order**
 
 #### **High Priority (Immediate Impact)**
-1. **Microsoft Office** (DOCX, XLSX, PPTX) - Most common business documents
-2. **Enhanced PDF** - Better OCR and table extraction
-3. **Code Files** - Technical documentation and scripts
-4. **Images with OCR** - Scanned documents and screenshots
+1. **Dropbox Integration** - Automatic file sync and indexing
+2. **Microsoft Office** (DOCX, XLSX, PPTX) - Most common business documents
+3. **Enhanced PDF** - Better OCR and table extraction
+4. **Code Files** - Technical documentation and scripts
+5. **Images with OCR** - Scanned documents and screenshots
 
 #### **Medium Priority (Good Impact)**
 1. **OpenOffice** (ODT, ODS, ODP) - Open source alternative
@@ -542,6 +622,14 @@ The next phase will focus on enterprise features like workspace management, inte
 - [ ] **Configuration Files** (JSON, YAML, XML) - DevOps and config
 - [ ] **Archive Extraction** (ZIP, TAR) - Multiple documents in archives
 
+### **Priority 5: Dropbox Integration (Week 6-8)**
+- [ ] **Dropbox OAuth Setup** (Secure account connection) - Cloud storage access
+- [ ] **Folder Selection UI** (Choose folders to sync) - User control
+- [ ] **Auto-File Monitoring** (Watch for new/modified files) - Real-time sync
+- [ ] **Batch Processing** (Process existing files) - Historical data
+- [ ] **Webhook Integration** (Real-time notifications) - Instant updates
+- [ ] **Shared Links Support** (Process shared Dropbox links) - Collaboration
+
 ## 📊 **ROI Analysis & Business Impact**
 
 ### **High ROI (Quick Implementation, High Impact)**
@@ -549,6 +637,7 @@ The next phase will focus on enterprise features like workspace management, inte
 - ✅ **Document Bookmarks**: 40% faster access to frequently used documents
 - ✅ **Search History**: 60% reduction in repeated searches
 - ✅ **Export Functionality**: 80% increase in result sharing and collaboration
+- ✅ **Dropbox Integration**: 90% reduction in manual file uploads, automatic indexing
 
 ### **Medium ROI (Moderate Implementation, Good Impact)**
 - ✅ **Multiple LLM Support**: 30% improvement in response quality
@@ -575,6 +664,7 @@ The next phase will focus on enterprise features like workspace management, inte
 - Week 1-2: Data quality improvements (duplicates, scoring)
 - Week 3-4: Advanced features (multiple LLMs, versioning)
 - Week 5-6: Document type support (Office docs, code files, images)
+- Week 7-8: Dropbox integration (OAuth, auto-sync, monitoring)
 
 ### **Month 3: Enterprise Ready**
 - Week 1-2: Security and compliance features

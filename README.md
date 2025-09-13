@@ -98,6 +98,17 @@ A complete internal RAG (Retrieval Augmented Generation) stack with a profession
 - **👥 Multi-User Support**: User authentication and role-based access control
 - **📊 Advanced Analytics**: Usage dashboards and performance monitoring
 - **📄 Comprehensive Document Support**: 50+ file types including Office docs, code files, images, audio, archives
+- **☁️ Cloud Integration**: Dropbox auto-sync with real-time file monitoring and indexing
+
+### **☁️ Cloud Integration Features**
+- **Dropbox Auto-Sync**: Automatically monitor and index files from Dropbox folders
+- **Real-time Monitoring**: Watch for new, modified, or deleted files
+- **Folder Selection**: Choose specific folders to sync and monitor
+- **Batch Processing**: Process existing files in selected folders
+- **Shared Links**: Process shared Dropbox links and collaborative folders
+- **Dropbox Paper**: Extract content from Dropbox Paper documents
+- **Version History**: Track file changes and updates over time
+- **Selective Sync**: Include/exclude specific file types or folders
 
 ## 🚀 Quick Start
 
