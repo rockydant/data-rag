@@ -423,44 +423,30 @@ async def query_documents(request: QueryRequest):
             "processing_time": (datetime.now() - start_time).total_seconds()
         }
 
-@app.delete("/api/documents/{document_id}")
-async def delete_document(document_id: str):
-    """Delete a document by ID"""
-    try:
-        # Find the document in our storage
-        doc_to_delete = None
-        for i, doc in enumerate(uploaded_documents):
-            if doc["id"] == document_id:
-                doc_to_delete = doc
-                break
-        
-        if not doc_to_delete:
-            return {"error": f"Document with ID {document_id} not found"}
-        
-        # Delete the physical file if it exists
-        if "file_path" in doc_to_delete and os.path.exists(doc_to_delete["file_path"]):
-            try:
-                os.remove(doc_to_delete["file_path"])
-            except Exception as e:
-                print(f"Warning: Could not delete file {doc_to_delete['file_path']}: {e}")
-        
-        # Remove from our in-memory storage
-        uploaded_documents.remove(doc_to_delete)
-        
-        return {
-            "message": f"Document '{doc_to_delete['title']}' deleted successfully",
-            "deleted_id": document_id
-        }
-        
-    except Exception as e:
-        return {"error": f"Error deleting document: {str(e)}"}
-
 @app.get("/api/models")
 async def list_models():
     """List available models"""
     return {
         "models": ["llama3.1:8b", "llama3.1:70b"]
     }
+
+@app.delete("/api/documents/{document_id}")
+async def delete_document_new(document_id: str):
+    """Delete a document by ID - NEW"""
+    try:
+        # Find and remove document
+        for i, doc in enumerate(uploaded_documents):
+            if doc["id"] == document_id:
+                # Delete file if exists
+                if "file_path" in doc and os.path.exists(doc["file_path"]):
+                    os.remove(doc["file_path"])
+                # Remove from list
+                uploaded_documents.pop(i)
+                return {"message": f"Document '{doc['title']}' deleted successfully", "deleted_id": document_id}
+        
+        return {"error": f"Document with ID {document_id} not found"}
+    except Exception as e:
+        return {"error": f"Error deleting document: {str(e)}"}
 
 if __name__ == "__main__":
     import uvicorn

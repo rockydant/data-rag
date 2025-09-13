@@ -51,12 +51,17 @@ export class ApiService {
   // System status
   getSystemStatus(): Observable<SystemStatus> {
     return this.http.get<any>(`${this.baseUrl}/health`).pipe(
-      map(response => ({
-        backend: response.status === 'healthy',
-        litellm: response.litellm === 'healthy',
-        elasticsearch: response.elasticsearch === 'healthy',
-        database: response.database === 'healthy'
-      })),
+      map(response => {
+        console.log('Health response:', response);
+        const status = {
+          backend: response.status === 'healthy',
+          litellm: response.services?.llm === 'healthy',
+          elasticsearch: response.services?.elasticsearch === 'healthy',
+          database: response.services?.database === 'healthy'
+        };
+        console.log('Mapped status:', status);
+        return status;
+      }),
       catchError(this.handleError)
     );
   }
