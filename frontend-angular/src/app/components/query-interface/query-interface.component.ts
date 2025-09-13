@@ -9,7 +9,7 @@ import { QueryRequest, QueryResponse } from '../../models/document.model';
   standalone: true,
   imports: [CommonModule, FormsModule],
   template: `
-    <div class="p-8">
+    <div class="p-8 h-full flex flex-col">
       <!-- Header -->
       <div class="flex items-center justify-between mb-8">
         <div class="flex items-center space-x-4">
@@ -29,7 +29,7 @@ import { QueryRequest, QueryResponse } from '../../models/document.model';
         </div>
       </div>
       
-      <form (ngSubmit)="onSubmit()" class="space-y-6">
+      <form (ngSubmit)="onSubmit()" class="space-y-6 flex-1 flex flex-col">
         <!-- Model Selection -->
         <div class="space-y-3">
           <label class="block text-sm font-semibold text-gray-700">
@@ -48,15 +48,14 @@ import { QueryRequest, QueryResponse } from '../../models/document.model';
         </div>
 
         <!-- Query Input -->
-        <div class="space-y-3">
+        <div class="space-y-3 flex-1 flex flex-col">
           <label class="block text-sm font-semibold text-gray-700">
             Your Question
           </label>
           <textarea
             [(ngModel)]="queryRequest.query"
             name="query"
-            rows="4"
-            class="w-full px-4 py-4 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-200 resize-none bg-white text-gray-900 placeholder-gray-500"
+            class="w-full flex-1 px-4 py-4 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-200 resize-none bg-white text-gray-900 placeholder-gray-500 min-h-[120px]"
             placeholder="Ask anything about your documents..."
             [disabled]="isLoading"
             required>

@@ -2,12 +2,7 @@ import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterOutlet } from '@angular/router';
 import { HeaderComponent } from './components/header/header.component';
-import { QueryInterfaceComponent } from './components/query-interface/query-interface.component';
-import { DocumentManagerComponent } from './components/document-manager/document-manager.component';
-import { SystemStatusComponent } from './components/system-status/system-status.component';
-import { InternetSearchComponent } from './components/internet-search/internet-search.component';
-import { DropboxIntegrationComponent } from './components/dropbox-integration/dropbox-integration.component';
-import { LangGraphWorkflowsComponent } from './components/langgraph-workflows/langgraph-workflows.component';
+import { TabInterfaceComponent } from './components/tab-interface/tab-interface.component';
 
 @Component({
   selector: 'app-root',
@@ -16,12 +11,7 @@ import { LangGraphWorkflowsComponent } from './components/langgraph-workflows/la
     CommonModule,
     RouterOutlet,
     HeaderComponent,
-    QueryInterfaceComponent,
-    DocumentManagerComponent,
-    SystemStatusComponent,
-    InternetSearchComponent,
-    DropboxIntegrationComponent,
-    LangGraphWorkflowsComponent
+    TabInterfaceComponent
   ],
   template: `
     <div class="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50 to-indigo-50">
@@ -44,43 +34,8 @@ import { LangGraphWorkflowsComponent } from './components/langgraph-workflows/la
           </div>
         </div>
 
-        <div class="grid grid-cols-1 xl:grid-cols-4 gap-8">
-          <!-- Main Content Area -->
-          <div class="xl:col-span-3 space-y-8">
-            <!-- Query Interface -->
-            <div class="bg-white rounded-2xl shadow-lg border border-gray-100 overflow-hidden">
-              <app-query-interface></app-query-interface>
-            </div>
-          </div>
-          
-          <!-- Enhanced Sidebar -->
-          <div class="xl:col-span-1 space-y-6">
-            <!-- Document Management -->
-            <div class="bg-white rounded-2xl shadow-lg border border-gray-100 overflow-hidden">
-              <app-document-manager></app-document-manager>
-            </div>
-            
-            <!-- Advanced Workflows -->
-            <div class="bg-white rounded-2xl shadow-lg border border-gray-100 overflow-hidden">
-              <app-langgraph-workflows></app-langgraph-workflows>
-            </div>
-            
-            <!-- Dropbox Integration -->
-            <div class="bg-white rounded-2xl shadow-lg border border-gray-100 overflow-hidden">
-              <app-dropbox-integration></app-dropbox-integration>
-            </div>
-            
-            <!-- Internet Search -->
-            <div class="bg-white rounded-2xl shadow-lg border border-gray-100 overflow-hidden">
-              <app-internet-search></app-internet-search>
-            </div>
-            
-            <!-- System Status -->
-            <div class="bg-white rounded-2xl shadow-lg border border-gray-100 overflow-hidden">
-              <app-system-status></app-system-status>
-            </div>
-          </div>
-        </div>
+        <!-- Tab Interface -->
+        <app-tab-interface></app-tab-interface>
       </main>
     </div>
   `,
