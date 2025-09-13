@@ -6,6 +6,7 @@ export interface Document {
   file_path: string;
   size: number;
   source?: string;
+  full_content?: string;
 }
 
 export interface DocumentListResponse {

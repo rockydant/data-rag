@@ -5,7 +5,8 @@ Provides semantic search, document chunking, and advanced RAG capabilities
 
 import os
 import uuid
-from typing import List, Dict, Any, Optional
+import re
+from typing import List, Dict, Any, Optional, Tuple
 from datetime import datetime
 
 # LangChain imports
@@ -186,7 +187,7 @@ Answer:"""
             print(f"❌ Error removing document from vector store: {e}")
             return False
     
-    def query_documents(self, query: str) -> Dict[str, Any]:
+    def query_documents(self, query: str, search_type: str = "semantic", filters: Optional[Dict] = None) -> Dict[str, Any]:
         """Query documents using semantic search and return enhanced response"""
         try:
             if not self.initialized:
@@ -207,7 +208,9 @@ Answer:"""
                     "content": doc.page_content[:500] + "..." if len(doc.page_content) > 500 else doc.page_content,
                     "score": 0.9,  # LangChain doesn't provide scores by default
                     "document_id": doc.metadata.get("document_id", ""),
-                    "chunk_id": doc.metadata.get("chunk_id", "")
+                    "chunk_id": doc.metadata.get("chunk_id", ""),
+                    "file_type": doc.metadata.get("file_type", "unknown"),
+                    "created_at": doc.metadata.get("created_at", "")
                 })
             
             return {
@@ -215,7 +218,7 @@ Answer:"""
                 "sources": sources,
                 "model_used": "llama3.1:8b (LangChain)",
                 "processing_time": 0,  # Will be calculated by caller
-                "method": "semantic_search"
+                "method": search_type
             }
             
         except Exception as e:
@@ -225,6 +228,237 @@ Answer:"""
                 "sources": [],
                 "error": str(e)
             }
+    
+    async def hybrid_search(self, query: str, semantic_weight: float = 0.7, keyword_weight: float = 0.3) -> Dict[str, Any]:
+        """Perform hybrid search combining semantic and keyword search"""
+        try:
+            if not self.initialized:
+                return {"error": "LangChain service not initialized"}
+            
+            # Semantic search
+            semantic_results = self.vectorstore.similarity_search_with_score(query, k=10)
+            
+            # Keyword search (simple text matching)
+            keyword_results = self._keyword_search(query)
+            
+            # Combine and rank results
+            combined_results = self._combine_search_results(
+                semantic_results, keyword_results, semantic_weight, keyword_weight
+            )
+            
+            # Get top results
+            top_results = combined_results[:5]
+            
+            # Generate response using top results
+            context = "\n\n".join([f"Document: {doc['title']}\nContent: {doc['content']}" for doc in top_results])
+            
+            # Use LLM to generate response
+            prompt = f"""Based on the following context, provide a comprehensive answer to the user's question.
+            
+Context:
+{context}
+
+Question: {query}
+
+Please provide a detailed, helpful answer based on the context above."""
+            
+            # Call Ollama directly for response
+            response = await self._call_ollama_direct(prompt)
+            
+            return {
+                "answer": response,
+                "sources": top_results,
+                "model_used": "llama3.1:8b (Hybrid Search)",
+                "processing_time": 0,
+                "method": "hybrid_search",
+                "search_weights": {
+                    "semantic": semantic_weight,
+                    "keyword": keyword_weight
+                }
+            }
+            
+        except Exception as e:
+            print(f"❌ Error in hybrid search: {e}")
+            return {"error": str(e)}
+    
+    def _keyword_search(self, query: str) -> List[Dict[str, Any]]:
+        """Perform keyword-based search on document content"""
+        results = []
+        query_lower = query.lower()
+        query_words = set(re.findall(r'\b\w+\b', query_lower))
+        
+        for doc in uploaded_documents:
+            if doc.get("status") != "indexed":
+                continue
+                
+            content = doc.get("full_content", "").lower()
+            title = doc.get("title", "").lower()
+            
+            # Calculate keyword match score
+            content_matches = sum(1 for word in query_words if word in content)
+            title_matches = sum(1 for word in query_words if word in title)
+            
+            if content_matches > 0 or title_matches > 0:
+                score = (content_matches * 0.7 + title_matches * 0.3) / len(query_words)
+                
+                # Extract relevant snippet
+                snippet = self._extract_relevant_snippet(content, query_words, 300)
+                
+                results.append({
+                    "title": doc.get("title", "Unknown"),
+                    "content": snippet,
+                    "score": score,
+                    "document_id": doc.get("id", ""),
+                    "chunk_id": f"keyword_{doc.get('id', '')}",
+                    "file_type": self._get_file_type(doc.get("title", "")),
+                    "created_at": doc.get("created_at", ""),
+                    "match_type": "keyword"
+                })
+        
+        return sorted(results, key=lambda x: x["score"], reverse=True)
+    
+    def _combine_search_results(self, semantic_results: List, keyword_results: List[Dict], 
+                               semantic_weight: float, keyword_weight: float) -> List[Dict[str, Any]]:
+        """Combine and rank semantic and keyword search results"""
+        combined = {}
+        
+        # Add semantic results
+        for doc, score in semantic_results:
+            doc_id = doc.metadata.get("document_id", "")
+            combined[doc_id] = {
+                "title": doc.metadata.get("title", "Unknown"),
+                "content": doc.page_content[:500] + "..." if len(doc.page_content) > 500 else doc.page_content,
+                "semantic_score": 1 - score,  # Convert distance to similarity
+                "keyword_score": 0,
+                "document_id": doc_id,
+                "chunk_id": doc.metadata.get("chunk_id", ""),
+                "file_type": doc.metadata.get("file_type", "unknown"),
+                "created_at": doc.metadata.get("created_at", ""),
+                "match_type": "semantic"
+            }
+        
+        # Add keyword results
+        for result in keyword_results:
+            doc_id = result["document_id"]
+            if doc_id in combined:
+                combined[doc_id]["keyword_score"] = result["score"]
+                combined[doc_id]["match_type"] = "hybrid"
+            else:
+                combined[doc_id] = {
+                    "title": result["title"],
+                    "content": result["content"],
+                    "semantic_score": 0,
+                    "keyword_score": result["score"],
+                    "document_id": doc_id,
+                    "chunk_id": result["chunk_id"],
+                    "file_type": result["file_type"],
+                    "created_at": result["created_at"],
+                    "match_type": "keyword"
+                }
+        
+        # Calculate combined scores and sort
+        for doc_id, result in combined.items():
+            result["combined_score"] = (
+                result["semantic_score"] * semantic_weight + 
+                result["keyword_score"] * keyword_weight
+            )
+        
+        return sorted(combined.values(), key=lambda x: x["combined_score"], reverse=True)
+    
+    def _extract_relevant_snippet(self, content: str, query_words: set, max_length: int = 300) -> str:
+        """Extract a relevant snippet around query words"""
+        if not query_words:
+            return content[:max_length] + "..." if len(content) > max_length else content
+        
+        # Find positions of query words
+        positions = []
+        for word in query_words:
+            pos = content.find(word)
+            while pos != -1:
+                positions.append(pos)
+                pos = content.find(word, pos + 1)
+        
+        if not positions:
+            return content[:max_length] + "..." if len(content) > max_length else content
+        
+        # Find the best snippet around query words
+        positions.sort()
+        start = max(0, positions[0] - max_length // 2)
+        end = min(len(content), start + max_length)
+        
+        snippet = content[start:end]
+        if start > 0:
+            snippet = "..." + snippet
+        if end < len(content):
+            snippet = snippet + "..."
+        
+        return snippet
+    
+    def _get_file_type(self, filename: str) -> str:
+        """Extract file type from filename"""
+        if filename.lower().endswith('.pdf'):
+            return 'pdf'
+        elif filename.lower().endswith('.md'):
+            return 'markdown'
+        elif filename.lower().endswith('.txt'):
+            return 'text'
+        else:
+            return 'unknown'
+    
+    async def _call_ollama_direct(self, prompt: str) -> str:
+        """Call Ollama directly for response generation"""
+        try:
+            import httpx
+            async with httpx.AsyncClient(timeout=60.0) as client:
+                response = await client.post(
+                    "http://host.docker.internal:11434/api/generate",
+                    json={
+                        "model": "llama3.1:8b",
+                        "prompt": prompt,
+                        "stream": False,
+                        "options": {
+                            "temperature": 0.7,
+                            "top_p": 0.9,
+                            "max_tokens": 1000
+                        }
+                    }
+                )
+                if response.status_code == 200:
+                    data = response.json()
+                    return data.get("response", "No response generated.")
+                else:
+                    return f"Error: Ollama API returned {response.status_code}"
+        except Exception as e:
+            return f"Error calling Ollama: {str(e)}"
+    
+    def get_search_suggestions(self, partial_query: str, limit: int = 5) -> List[str]:
+        """Get search suggestions based on document content"""
+        try:
+            if not self.initialized or not partial_query.strip():
+                return []
+            
+            suggestions = set()
+            partial_lower = partial_query.lower()
+            
+            # Extract potential suggestions from document titles and content
+            for doc in uploaded_documents:
+                if doc.get("status") != "indexed":
+                    continue
+                
+                title = doc.get("title", "")
+                content = doc.get("full_content", "")
+                
+                # Look for words that start with the partial query
+                words = re.findall(r'\b\w+\b', (title + " " + content).lower())
+                for word in words:
+                    if word.startswith(partial_lower) and len(word) > len(partial_lower):
+                        suggestions.add(word)
+            
+            return sorted(list(suggestions))[:limit]
+            
+        except Exception as e:
+            print(f"❌ Error getting search suggestions: {e}")
+            return []
     
     def get_vectorstore_stats(self) -> Dict[str, Any]:
         """Get statistics about the vector store"""

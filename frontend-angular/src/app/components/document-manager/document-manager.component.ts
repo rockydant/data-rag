@@ -2,11 +2,14 @@ import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ApiService } from '../../services/api.service';
 import { Document } from '../../models/document.model';
+import { DocumentPreviewComponent } from '../document-preview/document-preview.component';
+import { SearchHighlightComponent } from '../search-highlight/search-highlight.component';
+import { BulkOperationsComponent } from '../bulk-operations/bulk-operations.component';
 
 @Component({
   selector: 'app-document-manager',
   standalone: true,
-  imports: [CommonModule],
+  imports: [CommonModule, DocumentPreviewComponent, SearchHighlightComponent, BulkOperationsComponent],
   template: `
     <div class="card">
       <div class="flex items-center justify-between mb-6">
@@ -141,6 +144,13 @@ export class DocumentManagerComponent implements OnInit {
   isLoading = false;
   errorMessage = '';
   uploadingFiles: Array<{name: string, progress: number, status: string}> = [];
+  
+  // New properties for enhanced UX
+  selectedDocuments: Document[] = [];
+  searchQuery: string = '';
+  previewDocument: Document | null = null;
+  previewContent: string = '';
+  showPreview: boolean = false;
 
   constructor(private apiService: ApiService) {}
 
@@ -281,5 +291,106 @@ export class DocumentManagerComponent implements OnInit {
 
   formatDate(dateString: string): string {
     return new Date(dateString).toLocaleDateString();
+  }
+
+  // New methods for enhanced UX
+  toggleDocumentSelection(document: Document): void {
+    const index = this.selectedDocuments.findIndex(doc => doc.id === document.id);
+    if (index > -1) {
+      this.selectedDocuments.splice(index, 1);
+    } else {
+      this.selectedDocuments.push(document);
+    }
+  }
+
+  isDocumentSelected(document: Document): boolean {
+    return this.selectedDocuments.some(doc => doc.id === document.id);
+  }
+
+  clearSelection(): void {
+    this.selectedDocuments = [];
+  }
+
+  previewDocumentContent(document: Document): void {
+    this.previewDocument = document;
+    this.previewContent = document.full_content || 'No content available';
+    this.showPreview = true;
+  }
+
+  closePreview(): void {
+    this.showPreview = false;
+    this.previewDocument = null;
+    this.previewContent = '';
+  }
+
+  bulkDelete(documents: Document[]): void {
+    if (confirm(`Are you sure you want to delete ${documents.length} documents?`)) {
+      let completed = 0;
+      documents.forEach(doc => {
+        this.apiService.deleteDocument(doc.id).subscribe({
+          next: () => {
+            completed++;
+            if (completed === documents.length) {
+              this.loadDocuments();
+              this.clearSelection();
+            }
+          },
+          error: (error) => {
+            console.error('Error deleting document:', error);
+            completed++;
+            if (completed === documents.length) {
+              this.loadDocuments();
+              this.clearSelection();
+            }
+          }
+        });
+      });
+    }
+  }
+
+  bulkDownload(documents: Document[]): void {
+    documents.forEach(doc => {
+      const blob = new Blob([doc.full_content || ''], { type: 'text/plain' });
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = doc.title;
+      link.click();
+      window.URL.revokeObjectURL(url);
+    });
+  }
+
+  bulkExport(documents: Document[]): void {
+    const exportData = {
+      exported_at: new Date().toISOString(),
+      documents: documents.map(doc => ({
+        id: doc.id,
+        title: doc.title,
+        status: doc.status,
+        created_at: doc.created_at,
+        size: doc.size,
+        content: doc.full_content
+      }))
+    };
+
+    const blob = new Blob([JSON.stringify(exportData, null, 2)], { type: 'application/json' });
+    const url = window.URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `documents_export_${new Date().toISOString().split('T')[0]}.json`;
+    link.click();
+    window.URL.revokeObjectURL(url);
+  }
+
+  get filteredDocuments(): Document[] {
+    if (!this.searchQuery.trim()) {
+      return this.documents;
+    }
+    
+    const query = this.searchQuery.toLowerCase();
+    return this.documents.filter(doc => 
+      doc.title.toLowerCase().includes(query) ||
+      (doc.full_content && doc.full_content.toLowerCase().includes(query))
+    );
   }
 }

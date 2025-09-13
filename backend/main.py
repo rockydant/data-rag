@@ -24,6 +24,24 @@ except ImportError as e:
     print(f"⚠️ LangChain service not available: {e}")
     LANGCHAIN_AVAILABLE = False
 
+# Import Chat service
+try:
+    from chat_service import chat_service
+    CHAT_AVAILABLE = True
+    print("✅ Chat service imported successfully")
+except ImportError as e:
+    print(f"⚠️ Chat service not available: {e}")
+    CHAT_AVAILABLE = False
+
+# Import Advanced Processing service
+try:
+    from advanced_processing import advanced_processor
+    ADVANCED_PROCESSING_AVAILABLE = True
+    print("✅ Advanced processing service imported successfully")
+except ImportError as e:
+    print(f"⚠️ Advanced processing service not available: {e}")
+    ADVANCED_PROCESSING_AVAILABLE = False
+
 app = FastAPI(title="RAG Backend API", version="1.0.0")
 
 # CORS middleware
@@ -339,6 +357,8 @@ def generate_general_response(query: str, documents: List[Dict[str, Any]], conte
 async def health_check():
     """Health check endpoint"""
     langchain_status = "healthy" if (LANGCHAIN_AVAILABLE and langchain_service.initialized) else "unavailable"
+    chat_status = "healthy" if CHAT_AVAILABLE else "unavailable"
+    processing_status = "healthy" if ADVANCED_PROCESSING_AVAILABLE else "unavailable"
     
     return {
         "status": "healthy",
@@ -346,10 +366,14 @@ async def health_check():
             "database": "healthy",
             "elasticsearch": "healthy",
             "llm": "healthy",
-            "langchain": langchain_status
+            "langchain": langchain_status,
+            "chat": chat_status,
+            "advanced_processing": processing_status
         },
         "timestamp": datetime.now(),
-        "langchain_enabled": LANGCHAIN_AVAILABLE and langchain_service.initialized
+        "langchain_enabled": LANGCHAIN_AVAILABLE and langchain_service.initialized,
+        "chat_enabled": CHAT_AVAILABLE,
+        "advanced_processing_enabled": ADVANCED_PROCESSING_AVAILABLE
     }
 
 @app.get("/api/langchain/status")
@@ -394,6 +418,361 @@ async def rebuild_vectorstore():
             return {"error": "Failed to rebuild vector store"}
     except Exception as e:
         return {"error": f"Error rebuilding vector store: {str(e)}"}
+
+@app.post("/api/search/hybrid")
+async def hybrid_search(request: QueryRequest):
+    """Perform hybrid search combining semantic and keyword search"""
+    print(f"🔍 HYBRID SEARCH: '{request.query}'")
+    start_time = time.time()
+    
+    try:
+        if not LANGCHAIN_AVAILABLE or not langchain_service.initialized:
+            return {
+                "error": "LangChain service not available",
+                "processing_time": time.time() - start_time
+            }
+        
+        # Perform hybrid search
+        result = await langchain_service.hybrid_search(request.query)
+        result["processing_time"] = time.time() - start_time
+        
+        return result
+        
+    except Exception as e:
+        return {
+            "error": f"Error in hybrid search: {str(e)}",
+            "processing_time": time.time() - start_time
+        }
+
+@app.get("/api/search/suggestions")
+async def get_search_suggestions(q: str = "", limit: int = 5):
+    """Get search suggestions based on document content"""
+    try:
+        if not LANGCHAIN_AVAILABLE or not langchain_service.initialized:
+            return {"suggestions": []}
+        
+        suggestions = langchain_service.get_search_suggestions(q, limit)
+        return {"suggestions": suggestions}
+        
+    except Exception as e:
+        return {"error": f"Error getting suggestions: {str(e)}"}
+
+@app.post("/api/search/advanced")
+async def advanced_search(request: dict):
+    """Advanced search with filters and options"""
+    print(f"🔍 ADVANCED SEARCH: '{request.get('query', '')}'")
+    start_time = time.time()
+    
+    try:
+        query = request.get("query", "")
+        search_type = request.get("search_type", "semantic")  # semantic, keyword, hybrid
+        filters = request.get("filters", {})
+        semantic_weight = request.get("semantic_weight", 0.7)
+        keyword_weight = request.get("keyword_weight", 0.3)
+        
+        if not query.strip():
+            return {"error": "Query is required"}
+        
+        if not LANGCHAIN_AVAILABLE or not langchain_service.initialized:
+            return {
+                "error": "LangChain service not available",
+                "processing_time": time.time() - start_time
+            }
+        
+        # Choose search method
+        if search_type == "hybrid":
+            result = await langchain_service.hybrid_search(query, semantic_weight, keyword_weight)
+        elif search_type == "keyword":
+            # Use keyword search only
+            keyword_results = langchain_service._keyword_search(query)
+            result = {
+                "answer": f"Found {len(keyword_results)} keyword matches for '{query}'",
+                "sources": keyword_results,
+                "model_used": "keyword_search",
+                "method": "keyword_search"
+            }
+        else:  # semantic
+            result = langchain_service.query_documents(query, "semantic", filters)
+        
+        result["processing_time"] = time.time() - start_time
+        result["search_options"] = {
+            "search_type": search_type,
+            "filters": filters,
+            "semantic_weight": semantic_weight,
+            "keyword_weight": keyword_weight
+        }
+        
+        return result
+        
+    except Exception as e:
+        return {
+            "error": f"Error in advanced search: {str(e)}",
+            "processing_time": time.time() - start_time
+        }
+
+# Chat endpoints
+@app.post("/api/chat/threads")
+async def create_chat_thread(request: dict = None):
+    """Create a new chat thread"""
+    try:
+        title = request.get("title") if request else None
+        thread = chat_service.create_thread(title)
+        return {
+            "thread": {
+                "id": thread.id,
+                "title": thread.title,
+                "created_at": thread.created_at,
+                "updated_at": thread.updated_at,
+                "message_count": thread.message_count
+            }
+        }
+    except Exception as e:
+        return {"error": f"Error creating thread: {str(e)}"}
+
+@app.get("/api/chat/threads")
+async def list_chat_threads():
+    """List all chat threads"""
+    try:
+        threads = chat_service.list_threads()
+        return {
+            "threads": [
+                {
+                    "id": thread.id,
+                    "title": thread.title,
+                    "created_at": thread.created_at,
+                    "updated_at": thread.updated_at,
+                    "message_count": thread.message_count,
+                    "last_message": thread.last_message
+                }
+                for thread in threads
+            ]
+        }
+    except Exception as e:
+        return {"error": f"Error listing threads: {str(e)}"}
+
+@app.get("/api/chat/threads/{thread_id}")
+async def get_chat_thread(thread_id: str):
+    """Get a specific chat thread"""
+    try:
+        thread = chat_service.get_thread(thread_id)
+        if not thread:
+            return {"error": "Thread not found"}
+        
+        messages = chat_service.get_messages(thread_id)
+        return {
+            "thread": {
+                "id": thread.id,
+                "title": thread.title,
+                "created_at": thread.created_at,
+                "updated_at": thread.updated_at,
+                "message_count": thread.message_count
+            },
+            "messages": [
+                {
+                    "id": msg.id,
+                    "role": msg.role,
+                    "content": msg.content,
+                    "timestamp": msg.timestamp,
+                    "sources": msg.sources,
+                    "search_method": msg.search_method,
+                    "processing_time": msg.processing_time
+                }
+                for msg in messages
+            ]
+        }
+    except Exception as e:
+        return {"error": f"Error getting thread: {str(e)}"}
+
+@app.post("/api/chat/threads/{thread_id}/messages")
+async def send_chat_message(thread_id: str, request: dict):
+    """Send a message in a chat thread"""
+    try:
+        message_content = request.get("message", "")
+        search_type = request.get("search_type", "semantic")
+        
+        if not message_content.strip():
+            return {"error": "Message content is required"}
+        
+        # Add user message to thread
+        user_message = chat_service.add_message(
+            thread_id, "user", message_content
+        )
+        
+        # Get conversation context
+        context = chat_service.get_conversation_context(thread_id)
+        
+        # Perform search and generate response
+        start_time = time.time()
+        
+        if LANGCHAIN_AVAILABLE and langchain_service.initialized:
+            if search_type == "hybrid":
+                result = await langchain_service.hybrid_search(message_content)
+            else:
+                result = langchain_service.query_documents(message_content, search_type)
+        else:
+            # Fallback to original search
+            result = {
+                "answer": "LangChain service not available. Please try again later.",
+                "sources": [],
+                "error": "Service not available"
+            }
+        
+        processing_time = time.time() - start_time
+        
+        # Add assistant response to thread
+        assistant_message = chat_service.add_message(
+            thread_id, 
+            "assistant", 
+            result.get("answer", "No response generated"),
+            sources=result.get("sources", []),
+            search_method=result.get("method", search_type),
+            processing_time=processing_time
+        )
+        
+        return {
+            "user_message": {
+                "id": user_message.id,
+                "content": user_message.content,
+                "timestamp": user_message.timestamp
+            },
+            "assistant_message": {
+                "id": assistant_message.id,
+                "content": assistant_message.content,
+                "timestamp": assistant_message.timestamp,
+                "sources": assistant_message.sources,
+                "search_method": assistant_message.search_method,
+                "processing_time": assistant_message.processing_time
+            }
+        }
+        
+    except Exception as e:
+        return {"error": f"Error sending message: {str(e)}"}
+
+@app.delete("/api/chat/threads/{thread_id}")
+async def delete_chat_thread(thread_id: str):
+    """Delete a chat thread"""
+    try:
+        success = chat_service.delete_thread(thread_id)
+        if success:
+            return {"message": "Thread deleted successfully"}
+        else:
+            return {"error": "Thread not found"}
+    except Exception as e:
+        return {"error": f"Error deleting thread: {str(e)}"}
+
+@app.get("/api/chat/threads/{thread_id}/export")
+async def export_chat_thread(thread_id: str):
+    """Export a chat thread for sharing"""
+    try:
+        export_data = chat_service.export_thread(thread_id)
+        return export_data
+    except Exception as e:
+        return {"error": f"Error exporting thread: {str(e)}"}
+
+@app.get("/api/chat/stats")
+async def get_chat_stats():
+    """Get chat service statistics"""
+    try:
+        stats = chat_service.get_stats()
+        return stats
+    except Exception as e:
+        return {"error": f"Error getting stats: {str(e)}"}
+
+# Advanced Processing endpoints
+@app.post("/api/processing/ocr")
+async def process_ocr(request: dict):
+    """Extract text from image-based PDFs using OCR"""
+    try:
+        file_path = request.get("file_path")
+        if not file_path:
+            return {"error": "file_path is required"}
+        
+        if not ADVANCED_PROCESSING_AVAILABLE:
+            return {"error": "Advanced processing not available"}
+        
+        result = advanced_processor.extract_text_with_ocr(file_path)
+        return result
+        
+    except Exception as e:
+        return {"error": f"OCR processing failed: {str(e)}"}
+
+@app.post("/api/processing/tables")
+async def extract_tables(request: dict):
+    """Extract tables from PDF documents"""
+    try:
+        file_path = request.get("file_path")
+        if not file_path:
+            return {"error": "file_path is required"}
+        
+        if not ADVANCED_PROCESSING_AVAILABLE:
+            return {"error": "Advanced processing not available"}
+        
+        result = advanced_processor.extract_tables(file_path)
+        return result
+        
+    except Exception as e:
+        return {"error": f"Table extraction failed: {str(e)}"}
+
+@app.post("/api/processing/code")
+async def extract_code_blocks(request: dict):
+    """Extract and highlight code blocks from text"""
+    try:
+        text = request.get("text", "")
+        if not text:
+            return {"error": "text is required"}
+        
+        result = advanced_processor.extract_code_blocks(text)
+        return result
+        
+    except Exception as e:
+        return {"error": f"Code extraction failed: {str(e)}"}
+
+@app.post("/api/processing/metadata")
+async def extract_metadata(request: dict):
+    """Extract metadata from documents"""
+    try:
+        file_path = request.get("file_path")
+        if not file_path:
+            return {"error": "file_path is required"}
+        
+        if not ADVANCED_PROCESSING_AVAILABLE:
+            return {"error": "Advanced processing not available"}
+        
+        result = advanced_processor.extract_metadata(file_path)
+        return result
+        
+    except Exception as e:
+        return {"error": f"Metadata extraction failed: {str(e)}"}
+
+@app.post("/api/processing/advanced")
+async def process_document_advanced(request: dict):
+    """Comprehensive document processing with all advanced features"""
+    try:
+        file_path = request.get("file_path")
+        if not file_path:
+            return {"error": "file_path is required"}
+        
+        if not ADVANCED_PROCESSING_AVAILABLE:
+            return {"error": "Advanced processing not available"}
+        
+        result = advanced_processor.process_document_advanced(file_path)
+        return result
+        
+    except Exception as e:
+        return {"error": f"Advanced processing failed: {str(e)}"}
+
+@app.get("/api/processing/status")
+async def get_processing_status():
+    """Get advanced processing service status"""
+    return {
+        "available": ADVANCED_PROCESSING_AVAILABLE,
+        "features": {
+            "ocr": ADVANCED_PROCESSING_AVAILABLE,
+            "table_extraction": ADVANCED_PROCESSING_AVAILABLE,
+            "code_highlighting": True,  # Always available
+            "metadata_extraction": ADVANCED_PROCESSING_AVAILABLE
+        }
+    }
 
 @app.post("/api/documents/upload")
 async def upload_file(file: UploadFile = File(...)):
