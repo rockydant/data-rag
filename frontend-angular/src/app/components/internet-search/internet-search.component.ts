@@ -32,7 +32,7 @@ interface HybridSearchResponse {
   standalone: true,
   imports: [CommonModule, FormsModule],
   template: `
-    <div class="card">
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
       <div class="flex items-center justify-between mb-6">
         <h2 class="text-lg font-semibold text-gray-900">Internet Search</h2>
         <div class="flex items-center space-x-2">
