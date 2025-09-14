@@ -984,6 +984,21 @@ async def list_indexed_documents(
         return {"error": "Elasticsearch service not available"}
     
     try:
+        # Check if documents index exists
+        if not es.indices.exists(index="documents"):
+            return {
+                "documents": [],
+                "total_count": 0,
+                "limit": limit,
+                "offset": offset,
+                "statistics": {
+                    "by_source": [],
+                    "by_file_type": [],
+                    "by_date": []
+                },
+                "message": "No documents have been indexed yet. Upload and index some documents to see them here."
+            }
+        
         # Get documents from Elasticsearch
         search_body = {
             "query": {"match_all": {}},
@@ -1114,9 +1129,23 @@ async def get_indexing_statistics():
         return {"error": "Elasticsearch service not available"}
     
     try:
+        # Check if indices exist
+        if not es.indices.exists(index="documents"):
+            return {
+                "total_documents": 0,
+                "total_chunks": 0,
+                "recent_documents": [],
+                "trends": {
+                    "daily_indexing": [],
+                    "source_distribution": [],
+                    "file_type_distribution": []
+                },
+                "message": "No documents have been indexed yet."
+            }
+        
         # Get total document count
         doc_count = es.count(index="documents")["count"]
-        chunk_count = es.count(index="document_chunks")["count"]
+        chunk_count = es.count(index="document_chunks")["count"] if es.indices.exists(index="document_chunks") else 0
         
         # Get recent indexing activity
         recent_body = {
