@@ -1,5 +1,5 @@
 import { Injectable } from '@angular/core';
-import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
 import { Observable, throwError } from 'rxjs';
 import { catchError, map } from 'rxjs/operators';
 import { Document, DocumentListResponse, QueryRequest, QueryResponse, SystemStatus } from '../models/document.model';
@@ -212,6 +212,42 @@ export class ApiService {
       shared_folder_id: sharedFolderId,
       path: path
     }).pipe(
+      catchError(this.handleError)
+    );
+  }
+
+  // Document indexing visibility methods
+  getIndexedDocuments(source?: string, fileType?: string, limit: number = 100, offset: number = 0): Observable<any> {
+    let params = new HttpParams()
+      .set('limit', limit.toString())
+      .set('offset', offset.toString());
+    
+    if (source) {
+      params = params.set('source', source);
+    }
+    if (fileType) {
+      params = params.set('file_type', fileType);
+    }
+    
+    return this.http.get(`${this.baseUrl}/api/documents/indexed`, { params }).pipe(
+      catchError(this.handleError)
+    );
+  }
+
+  getDocumentDetails(documentId: string): Observable<any> {
+    return this.http.get(`${this.baseUrl}/api/documents/${documentId}`).pipe(
+      catchError(this.handleError)
+    );
+  }
+
+  deleteIndexedDocument(documentId: string): Observable<any> {
+    return this.http.delete(`${this.baseUrl}/api/documents/${documentId}`).pipe(
+      catchError(this.handleError)
+    );
+  }
+
+  getIndexingStatistics(): Observable<any> {
+    return this.http.get(`${this.baseUrl}/api/documents/stats`).pipe(
       catchError(this.handleError)
     );
   }

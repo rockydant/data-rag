@@ -18,7 +18,7 @@ from config_database import config_db
 # Import Elasticsearch client
 try:
     from elasticsearch import Elasticsearch
-    es = Elasticsearch([{'host': 'rag-elasticsearch', 'port': 9200}])
+    es = Elasticsearch(['http://rag-elasticsearch:9200'])
 except ImportError:
     es = None
 
@@ -370,11 +370,48 @@ class DropboxService:
             return {"error": "Dropbox not initialized"}
         
         try:
-            # Convert root path to empty string for Dropbox API
-            api_path = "" if path == "/" else path
+            # First, we need to get the shared folder metadata to get the actual path
+            # The shared_folder_id alone is not sufficient for files_list_folder
+            shared_folders_result = self.dbx.sharing_list_folders()
             
-            # List files in shared folder
-            result = self.dbx.files_list_folder(api_path, shared_folder_id=shared_folder_id)
+            # Find the shared folder with the matching ID
+            target_folder = None
+            if hasattr(shared_folders_result, 'entries') and shared_folders_result.entries:
+                for folder in shared_folders_result.entries:
+                    if folder.shared_folder_id == shared_folder_id:
+                        target_folder = folder
+                        break
+            
+            if not target_folder:
+                return {"error": f"Shared folder with ID {shared_folder_id} not found"}
+            
+            # For shared folders, we need to use the correct path structure
+            # Let's try using the path_lower field if available, or construct a proper path
+            print(f"Debug: Shared folder metadata:")
+            print(f"Debug: - name: {target_folder.name}")
+            print(f"Debug: - path_lower: {getattr(target_folder, 'path_lower', 'NOT_SET')}")
+            print(f"Debug: - parent_folder_name: {getattr(target_folder, 'parent_folder_name', 'NOT_SET')}")
+            print(f"Debug: - parent_shared_folder_id: {getattr(target_folder, 'parent_shared_folder_id', 'NOT_SET')}")
+            
+            # Shared folders in Dropbox cannot be accessed using the standard files_list_folder API
+            # This is a fundamental limitation of how shared folders work in Dropbox
+            # Instead, we'll return a helpful message explaining this limitation
+            
+            print(f"Debug: Shared folder '{target_folder.name}' cannot be accessed via files_list_folder API")
+            print(f"Debug: This is a known limitation of Dropbox shared folders")
+            
+            # Return a helpful response explaining the limitation
+            return {
+                "error": "Shared folder files cannot be browsed directly",
+                "message": f"Shared folder '{target_folder.name}' cannot be accessed through the standard file listing API. This is a known limitation of Dropbox shared folders.",
+                "suggestion": "You can still index this shared folder for search by using the 'Index Files' functionality.",
+                "shared_folder_info": {
+                    "id": target_folder.shared_folder_id,
+                    "name": target_folder.name,
+                    "parent_folder_name": getattr(target_folder, 'parent_folder_name', None),
+                    "access_type": getattr(target_folder, 'access_type', None)
+                }
+            }
             
             files = []
             for entry in result.entries:

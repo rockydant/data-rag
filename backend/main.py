@@ -12,6 +12,8 @@ import re
 import httpx
 import time
 import json
+from elasticsearch import Elasticsearch
+from elasticsearch.exceptions import NotFoundError
 
 # Import storage module
 from storage import uploaded_documents
@@ -84,6 +86,16 @@ except ImportError as e:
     CONFIG_DB_AVAILABLE = False
 
 app = FastAPI(title="RAG Backend API", version="1.0.0")
+
+# Initialize Elasticsearch client
+try:
+    es = Elasticsearch([os.getenv('ELASTICSEARCH_URL', 'http://localhost:9200')])
+    ELASTICSEARCH_AVAILABLE = True
+    print("✅ Elasticsearch client initialized successfully")
+except Exception as e:
+    print(f"⚠️ Elasticsearch client not available: {e}")
+    ELASTICSEARCH_AVAILABLE = False
+    es = None
 
 # CORS middleware
 app.add_middleware(
@@ -959,6 +971,202 @@ async def list_shared_folders():
         
     except Exception as e:
         return {"error": f"Error listing shared folders: {str(e)}"}
+
+@app.get("/api/documents/indexed")
+async def list_indexed_documents(
+    source: str = None,
+    file_type: str = None,
+    limit: int = 100,
+    offset: int = 0
+):
+    """List all indexed documents with metadata and search capabilities"""
+    if not ELASTICSEARCH_AVAILABLE or not es:
+        return {"error": "Elasticsearch service not available"}
+    
+    try:
+        # Get documents from Elasticsearch
+        search_body = {
+            "query": {"match_all": {}},
+            "sort": [{"indexed_at": {"order": "desc"}}],
+            "size": limit,
+            "from": offset
+        }
+        
+        # Add filters if provided
+        if source or file_type:
+            must_queries = []
+            if source:
+                must_queries.append({"term": {"source": source}})
+            if file_type:
+                must_queries.append({"term": {"file_type": file_type}})
+            
+            search_body["query"] = {"bool": {"must": must_queries}}
+        
+        response = es.search(index="documents", body=search_body)
+        
+        documents = []
+        for hit in response["hits"]["hits"]:
+            doc = hit["_source"]
+            doc["id"] = hit["_id"]
+            doc["score"] = hit["_score"]
+            documents.append(doc)
+        
+        # Get total count
+        count_body = {"query": search_body["query"]}
+        count_response = es.count(index="documents", body=count_body)
+        total_count = count_response["count"]
+        
+        # Get statistics
+        stats_body = {
+            "size": 0,
+            "aggs": {
+                "by_source": {
+                    "terms": {"field": "source", "size": 100}
+                },
+                "by_file_type": {
+                    "terms": {"field": "file_type", "size": 100}
+                },
+                "by_date": {
+                    "date_histogram": {
+                        "field": "indexed_at",
+                        "calendar_interval": "day",
+                        "format": "yyyy-MM-dd"
+                    }
+                }
+            }
+        }
+        
+        stats_response = es.search(index="documents", body=stats_body)
+        
+        return {
+            "documents": documents,
+            "total_count": total_count,
+            "limit": limit,
+            "offset": offset,
+            "statistics": {
+                "by_source": stats_response["aggregations"]["by_source"]["buckets"],
+                "by_file_type": stats_response["aggregations"]["by_file_type"]["buckets"],
+                "by_date": stats_response["aggregations"]["by_date"]["buckets"]
+            }
+        }
+        
+    except Exception as e:
+        return {"error": f"Error listing indexed documents: {str(e)}"}
+
+@app.get("/api/documents/{document_id}")
+async def get_document_details(document_id: str):
+    """Get detailed information about a specific indexed document"""
+    if not ELASTICSEARCH_AVAILABLE or not es:
+        return {"error": "Elasticsearch service not available"}
+    
+    try:
+        response = es.get(index="documents", id=document_id)
+        doc = response["_source"]
+        doc["id"] = response["_id"]
+        
+        # Get chunks for this document
+        chunks_body = {
+            "query": {"term": {"document_id": document_id}},
+            "sort": [{"chunk_index": {"order": "asc"}}]
+        }
+        
+        chunks_response = es.search(index="document_chunks", body=chunks_body)
+        chunks = []
+        for hit in chunks_response["hits"]["hits"]:
+            chunk = hit["_source"]
+            chunk["id"] = hit["_id"]
+            chunks.append(chunk)
+        
+        doc["chunks"] = chunks
+        doc["chunk_count"] = len(chunks)
+        
+        return doc
+        
+    except Exception as e:
+        return {"error": f"Error getting document details: {str(e)}"}
+
+@app.delete("/api/documents/{document_id}")
+async def delete_indexed_document(document_id: str):
+    """Delete a specific indexed document and its chunks"""
+    if not ELASTICSEARCH_AVAILABLE or not es:
+        return {"error": "Elasticsearch service not available"}
+    
+    try:
+        # Delete the document
+        es.delete(index="documents", id=document_id)
+        
+        # Delete all chunks for this document
+        chunks_body = {
+            "query": {"term": {"document_id": document_id}}
+        }
+        
+        es.delete_by_query(index="document_chunks", body=chunks_body)
+        
+        return {"message": f"Document {document_id} and its chunks have been deleted"}
+        
+    except Exception as e:
+        return {"error": f"Error deleting document: {str(e)}"}
+
+@app.get("/api/documents/stats")
+async def get_indexing_statistics():
+    """Get comprehensive indexing statistics"""
+    if not ELASTICSEARCH_AVAILABLE or not es:
+        return {"error": "Elasticsearch service not available"}
+    
+    try:
+        # Get total document count
+        doc_count = es.count(index="documents")["count"]
+        chunk_count = es.count(index="document_chunks")["count"]
+        
+        # Get recent indexing activity
+        recent_body = {
+            "query": {"match_all": {}},
+            "sort": [{"indexed_at": {"order": "desc"}}],
+            "size": 10
+        }
+        
+        recent_response = es.search(index="documents", body=recent_body)
+        recent_documents = []
+        for hit in recent_response["hits"]["hits"]:
+            doc = hit["_source"]
+            doc["id"] = hit["_id"]
+            recent_documents.append(doc)
+        
+        # Get indexing trends
+        trends_body = {
+            "size": 0,
+            "aggs": {
+                "daily_indexing": {
+                    "date_histogram": {
+                        "field": "indexed_at",
+                        "calendar_interval": "day",
+                        "format": "yyyy-MM-dd"
+                    }
+                },
+                "source_distribution": {
+                    "terms": {"field": "source", "size": 20}
+                },
+                "file_type_distribution": {
+                    "terms": {"field": "file_type", "size": 20}
+                }
+            }
+        }
+        
+        trends_response = es.search(index="documents", body=trends_body)
+        
+        return {
+            "total_documents": doc_count,
+            "total_chunks": chunk_count,
+            "recent_documents": recent_documents,
+            "trends": {
+                "daily_indexing": trends_response["aggregations"]["daily_indexing"]["buckets"],
+                "source_distribution": trends_response["aggregations"]["source_distribution"]["buckets"],
+                "file_type_distribution": trends_response["aggregations"]["file_type_distribution"]["buckets"]
+            }
+        }
+        
+    except Exception as e:
+        return {"error": f"Error getting indexing statistics: {str(e)}"}
 
 @app.post("/api/dropbox/shared-folder-files")
 async def list_shared_folder_files(request: dict):

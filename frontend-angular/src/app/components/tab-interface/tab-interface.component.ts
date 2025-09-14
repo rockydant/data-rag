@@ -7,6 +7,7 @@ import { DropboxIntegrationComponent } from '../dropbox-integration/dropbox-inte
 import { DropboxSettingsComponent } from '../dropbox-settings/dropbox-settings.component';
 import { InternetSearchComponent } from '../internet-search/internet-search.component';
 import { SystemStatusComponent } from '../system-status/system-status.component';
+import { IndexedDocumentsComponent } from '../indexed-documents/indexed-documents.component';
 
 @Component({
   selector: 'app-tab-interface',
@@ -19,7 +20,8 @@ import { SystemStatusComponent } from '../system-status/system-status.component'
     DropboxIntegrationComponent,
     DropboxSettingsComponent,
     InternetSearchComponent,
-    SystemStatusComponent
+    SystemStatusComponent,
+    IndexedDocumentsComponent
   ],
   template: `
     <div class="w-full">
@@ -86,6 +88,14 @@ import { SystemStatusComponent } from '../system-status/system-status.component'
             <app-internet-search></app-internet-search>
           </div>
         </div>
+
+        <!-- Documents Tab -->
+        <div *ngIf="activeTab === 'documents'" class="grid grid-cols-1 gap-8">
+          <!-- Indexed Documents -->
+          <div class="bg-white rounded-2xl shadow-lg border border-gray-100 overflow-hidden">
+            <app-indexed-documents></app-indexed-documents>
+          </div>
+        </div>
       </div>
 
       <!-- System Status Bar - Always visible at bottom -->
@@ -116,6 +126,11 @@ export class TabInterfaceComponent implements OnInit {
       id: 'search',
       name: 'Search',
       icon: '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>'
+    },
+    {
+      id: 'documents',
+      name: 'Documents',
+      icon: '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>'
     }
   ];
 

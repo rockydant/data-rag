@@ -47,3 +47,6 @@ python-dotenv==1.0.0
 
 # Real-time Communication
 websockets==12.0
+
+# Elasticsearch
+elasticsearch==8.11.0
