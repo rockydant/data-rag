@@ -12,6 +12,7 @@ import re
 import httpx
 import time
 import json
+import hashlib
 from elasticsearch import Elasticsearch
 from elasticsearch.exceptions import NotFoundError
 
@@ -971,85 +972,130 @@ async def list_indexed_documents(
         return {"error": "Elasticsearch service not available"}
     
     try:
-        # Check if documents index exists
-        if not es.indices.exists(index="documents"):
-            return {
-                "documents": [],
-                "total_count": 0,
-                "limit": limit,
-                "offset": offset,
-                "statistics": {
-                    "by_source": [],
-                    "by_file_type": [],
-                    "by_date": []
-                },
-                "message": "No documents have been indexed yet. Upload and index some documents to see them here."
+        all_documents = []
+        total_count = 0
+        
+        # Query documents index (Dropbox files)
+        if es.indices.exists(index="documents"):
+            search_body = {
+                "query": {"match_all": {}},
+                "sort": [{"indexed_at": {"order": "desc"}}],
+                "size": limit * 2,  # Get more to account for filtering
+                "from": 0
             }
-        
-        # Get documents from Elasticsearch
-        search_body = {
-            "query": {"match_all": {}},
-            "sort": [{"indexed_at": {"order": "desc"}}],
-            "size": limit,
-            "from": offset
-        }
-        
-        # Add filters if provided
-        if source or file_type:
-            must_queries = []
-            if source:
-                must_queries.append({"term": {"source": source}})
-            if file_type:
-                must_queries.append({"term": {"file_type": file_type}})
             
-            search_body["query"] = {"bool": {"must": must_queries}}
+            # Add filters if provided
+            if source or file_type:
+                must_queries = []
+                if source:
+                    must_queries.append({"term": {"source.keyword": source}})
+                if file_type:
+                    must_queries.append({"term": {"file_type.keyword": file_type}})
+                
+                search_body["query"] = {"bool": {"must": must_queries}}
+            
+            response = es.search(index="documents", body=search_body)
+            
+            for hit in response["hits"]["hits"]:
+                doc = hit["_source"]
+                doc["id"] = hit["_id"]
+                doc["score"] = hit["_score"]
+                all_documents.append(doc)
         
-        response = es.search(index="documents", body=search_body)
-        
-        documents = []
-        for hit in response["hits"]["hits"]:
-            doc = hit["_source"]
-            doc["id"] = hit["_id"]
-            doc["score"] = hit["_score"]
-            documents.append(doc)
-        
-        # Get total count
-        count_body = {"query": search_body["query"]}
-        count_response = es.count(index="documents", body=count_body)
-        total_count = count_response["count"]
-        
-        # Get statistics
-        stats_body = {
-            "size": 0,
-            "aggs": {
-                "by_source": {
-                    "terms": {"field": "source", "size": 100}
-                },
-                "by_file_type": {
-                    "terms": {"field": "file_type", "size": 100}
-                },
-                "by_date": {
-                    "date_histogram": {
-                        "field": "indexed_at",
-                        "calendar_interval": "day",
-                        "format": "yyyy-MM-dd"
+        # Query rag_documents index (manual uploads) - get unique documents
+        if es.indices.exists(index="rag_documents"):
+            # Get unique documents from rag_documents
+            unique_docs_query = {
+                "size": 0,
+                "aggs": {
+                    "unique_docs": {
+                        "terms": {"field": "document_id", "size": 100},
+                        "aggs": {
+                            "sample_doc": {
+                                "top_hits": {
+                                    "size": 1,
+                                    "_source": ["title", "created_at", "content"],
+                                    "sort": [{"created_at": {"order": "desc"}}]
+                                }
+                            }
+                        }
                     }
                 }
             }
-        }
+            
+            rag_response = es.search(index="rag_documents", body=unique_docs_query)
+            
+            for bucket in rag_response["aggregations"]["unique_docs"]["buckets"]:
+                doc_data = bucket["sample_doc"]["hits"]["hits"][0]["_source"]
+                doc_id = bucket["key"]
+                
+                # Create document entry for manual uploads
+                created_at = doc_data.get("created_at")
+                if not created_at:
+                    created_at = "2025-09-14T21:15:00.000Z"  # Use today's date
+                
+                doc = {
+                    "id": doc_id,
+                    "title": doc_data.get("title", "Unknown"),
+                    "content": doc_data.get("content", "")[:500] + "..." if doc_data.get("content") else "",
+                    "source": "manual_upload",
+                    "file_type": "pdf" if doc_data.get("title", "").endswith(".pdf") else "txt",
+                    "path": f"/manual_upload/{doc_data.get('title', 'unknown')}",
+                    "size": len(doc_data.get("content", "")) if doc_data.get("content") else 0,
+                    "modified": created_at,
+                    "content_hash": hashlib.md5(doc_data.get("content", "").encode()).hexdigest() if doc_data.get("content") else "",
+                    "word_count": len(doc_data.get("content", "").split()) if doc_data.get("content") else 0,
+                    "indexed_at": created_at,
+                    "score": None
+                }
+                
+                # Apply filters for manual uploads
+                if source and source != "manual_upload":
+                    continue
+                if file_type and file_type != doc["file_type"]:
+                    continue
+                
+                all_documents.append(doc)
         
-        stats_response = es.search(index="documents", body=stats_body)
+        # Sort all documents by indexed_at
+        all_documents.sort(key=lambda x: x.get("indexed_at", "1970-01-01T00:00:00"), reverse=True)
+        
+        # Apply pagination
+        total_count = len(all_documents)
+        documents = all_documents[offset:offset + limit]
+        
+        # Calculate statistics from all documents
+        by_source = {}
+        by_file_type = {}
+        by_date = {}
+        
+        for doc in all_documents:
+            # Count by source
+            doc_source = doc.get("source", "unknown")
+            by_source[doc_source] = by_source.get(doc_source, 0) + 1
+            
+            # Count by file type
+            doc_type = doc.get("file_type", "unknown")
+            by_file_type[doc_type] = by_file_type.get(doc_type, 0) + 1
+            
+            # Count by date
+            indexed_date = doc.get("indexed_at", "1970-01-01T00:00:00")
+            date_key = indexed_date[:10] if indexed_date else "1970-01-01"
+            by_date[date_key] = by_date.get(date_key, 0) + 1
+        
+        # Convert to the expected format
+        statistics = {
+            "by_source": [{"key": k, "doc_count": v} for k, v in by_source.items()],
+            "by_file_type": [{"key": k, "doc_count": v} for k, v in by_file_type.items()],
+            "by_date": [{"key_as_string": k, "key": int(k.replace("-", "")), "doc_count": v} for k, v in by_date.items()]
+        }
         
         return {
             "documents": documents,
             "total_count": total_count,
             "limit": limit,
             "offset": offset,
-            "statistics": {
-                "by_source": stats_response["aggregations"]["by_source"]["buckets"],
-                "by_file_type": stats_response["aggregations"]["by_file_type"]["buckets"],
-                "by_date": stats_response["aggregations"]["by_date"]["buckets"]
-            }
+            "statistics": statistics
         }
         
     except Exception as e:
@@ -1160,10 +1206,10 @@ async def get_indexing_statistics():
                     }
                 },
                 "source_distribution": {
-                    "terms": {"field": "source", "size": 20}
+                    "terms": {"field": "source.keyword", "size": 20}
                 },
                 "file_type_distribution": {
-                    "terms": {"field": "file_type", "size": 20}
+                    "terms": {"field": "file_type.keyword", "size": 20}
                 }
             }
         }
