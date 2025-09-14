@@ -292,9 +292,17 @@ import { Subscription } from 'rxjs';
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
               </svg>
             </div>
-            <div>
+            <div class="flex-1">
               <h3 class="text-sm font-medium text-red-800">Error</h3>
               <p class="text-sm text-red-700">{{ error }}</p>
+            </div>
+            <div *ngIf="error.includes('expired') || error.includes('invalid')" class="ml-4">
+              <button
+                (click)="connectDropbox()"
+                class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm"
+              >
+                Reconnect Dropbox
+              </button>
             </div>
           </div>
         </div>
@@ -707,6 +715,11 @@ export class DropboxIntegrationComponent implements OnInit, OnDestroy {
       } else if (result && result.error) {
         this.error = result.error;
         console.error('Error loading shared folders:', result.error);
+        
+        // Check if it's a token expiration error
+        if (result.error.includes('expired_access_token') || result.error.includes('invalid_access_token')) {
+          this.error = 'Your Dropbox access token has expired. Please reconnect to Dropbox to continue.';
+        }
       } else {
         console.log('No shared folders found');
         this.sharedFolders = [];

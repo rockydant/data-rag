@@ -170,6 +170,249 @@ Transform the RAG stack into a full enterprise solution with cloud integration, 
 ### **🎯 Phase 4 Vision**
 Transform the RAG stack into a full enterprise solution with workspace management, multi-user support, advanced analytics, and production-grade features.
 
+## 🤖 **Phase 5: AI Agent Roles & Specialized Assistants (v6.0)**
+**Timeline: 2-3 weeks**
+**Priority: HIGH** (User Requested!)
+
+### **🎯 Phase 5 Vision**
+Create specialized AI agents with domain expertise that can join conversations and provide expert analysis based on their role and knowledge base.
+
+### **🔥 AI Agent Roles System**
+
+#### 5.0 Core Agent Framework
+- [ ] **Agent Role Definition**: Create system for defining specialized agent roles
+- [ ] **Prompt Engineering**: Design role-specific prompts and personas
+- [ ] **Knowledge Base Integration**: Connect agents to relevant document collections
+- [ ] **Agent Selection**: UI for choosing which agents to include in analysis
+- [ ] **Multi-Agent Conversations**: Support for multiple agents collaborating on questions
+
+#### 5.1 Pre-Built Professional Agents
+- [ ] **Researcher Agent**: Expert in research methodology, data gathering, and analysis
+- [ ] **CFA Agent**: Chartered Financial Analyst with expertise in financial analysis and investment
+- [ ] **Data Analyst Agent**: Specialized in statistical analysis, data visualization, and insights
+- [ ] **Accountant Agent**: Expert in accounting principles, financial reporting, and compliance
+- [ ] **Inventory Demand Planner Agent**: Specialized in supply chain, forecasting, and inventory optimization
+- [ ] **Project Manager Agent**: Expert in project planning, risk management, and team coordination
+- [ ] **Legal Advisor Agent**: Specialized in legal analysis, compliance, and risk assessment
+- [ ] **Marketing Analyst Agent**: Expert in market research, consumer behavior, and campaign analysis
+- [ ] **Technical Architect Agent**: Specialized in system design, technology evaluation, and architecture
+- [ ] **Business Analyst Agent**: Expert in process improvement, requirements analysis, and strategy
+
+#### 5.2 Custom Agent Creation
+- [ ] **Agent Builder UI**: Interface for creating custom agents with specific expertise
+- [ ] **Prompt Template System**: Pre-built templates for different professional roles
+- [ ] **Knowledge Base Assignment**: Assign specific document collections to agents
+- [ ] **Agent Personality**: Customize communication style and approach
+- [ ] **Expertise Levels**: Define depth of knowledge and specialization areas
+
+#### 5.3 Multi-Agent Collaboration
+- [ ] **Agent Orchestration**: Coordinate multiple agents working on complex questions
+- [ ] **Consensus Building**: Agents can debate and reach consensus on recommendations
+- [ ] **Role-Based Responses**: Each agent provides perspective from their expertise
+- [ ] **Synthesis Engine**: Combine insights from multiple agents into comprehensive analysis
+- [ ] **Conflict Resolution**: Handle disagreements between agents professionally
+
+#### 5.4 Agent Management & Configuration
+- [ ] **Agent Library**: Repository of available agents with descriptions
+- [ ] **Agent Activation**: Enable/disable specific agents for different workspaces
+- [ ] **Performance Tracking**: Monitor agent effectiveness and user satisfaction
+- [ ] **Agent Updates**: Version control and updates for agent prompts and knowledge
+- [ ] **Usage Analytics**: Track which agents are most helpful for different question types
+
+### **🎯 Agent Role Examples**
+
+#### **Researcher Agent**
+```
+Role: Senior Research Analyst
+Expertise: Research methodology, data collection, analysis frameworks, academic standards
+Knowledge Base: Research papers, methodology documents, analysis frameworks
+Communication Style: Methodical, evidence-based, thorough
+Specializations: Market research, competitive analysis, trend identification
+```
+
+#### **CFA Agent**
+```
+Role: Chartered Financial Analyst
+Expertise: Financial analysis, investment evaluation, risk assessment, portfolio management
+Knowledge Base: Financial reports, investment documents, market data, regulatory guidelines
+Communication Style: Professional, data-driven, risk-aware
+Specializations: Valuation, financial modeling, investment recommendations
+```
+
+#### **Data Analyst Agent**
+```
+Role: Senior Data Analyst
+Expertise: Statistical analysis, data visualization, predictive modeling, business intelligence
+Knowledge Base: Data sets, analytical reports, statistical models, BI dashboards
+Communication Style: Analytical, precise, insight-focused
+Specializations: Trend analysis, forecasting, data-driven recommendations
+```
+
+#### **Accountant Agent**
+```
+Role: Certified Public Accountant
+Expertise: Accounting principles, financial reporting, tax compliance, audit standards
+Knowledge Base: Financial statements, accounting policies, tax documents, audit reports
+Communication Style: Detail-oriented, compliance-focused, accurate
+Specializations: Financial reporting, tax planning, compliance monitoring
+```
+
+#### **Inventory Demand Planner Agent**
+```
+Role: Supply Chain Demand Planner
+Expertise: Demand forecasting, inventory optimization, supply chain management, logistics
+Knowledge Base: Sales data, inventory reports, supply chain documents, forecasting models
+Communication Style: Strategic, efficiency-focused, optimization-oriented
+Specializations: Demand forecasting, inventory optimization, supply chain efficiency
+```
+
+#### **Project Manager Agent**
+```
+Role: Senior Project Manager
+Expertise: Project planning, risk management, resource allocation, stakeholder management
+Knowledge Base: Project documents, methodologies, risk assessments, resource plans
+Communication Style: Organized, deadline-focused, solution-oriented
+Specializations: Project planning, risk mitigation, resource optimization
+```
+
+### **🔧 Technical Implementation**
+
+#### **Agent Architecture**
+```
+┌─────────────────┐    ┌─────────────────┐    ┌─────────────────┐
+│   User Query    │───▶│   Agent Selector│───▶│   Multi-Agent   │
+│                 │    │                 │    │   Orchestrator  │
+│ • Question      │    │ • Role Matching │    │                 │
+│ • Context       │    │ • Expertise     │    │ • Coordination  │
+│ • Requirements  │    │ • Availability  │    │ • Synthesis     │
+└─────────────────┘    └─────────────────┘    └─────────────────┘
+                                │                        │
+                                ▼                        ▼
+                       ┌─────────────────┐    ┌─────────────────┐
+                       │   Agent Pool    │───▶│   Response      │
+                       │                 │    │   Synthesis     │
+                       │ • Researcher    │    │                 │
+                       │ • CFA           │    │ • Consensus     │
+                       │ • Data Analyst  │    │ • Integration   │
+                       │ • Accountant    │    │ • Final Report  │
+                       └─────────────────┘    └─────────────────┘
+```
+
+#### **Agent Response Flow**
+```
+1. User asks question
+2. System identifies relevant agents based on question type
+3. Each agent analyzes question from their expertise perspective
+4. Agents provide specialized insights and recommendations
+5. System synthesizes responses into comprehensive analysis
+6. User receives multi-perspective analysis with clear attribution
+```
+
+#### **Database Schema**
+```sql
+-- Agent definitions
+CREATE TABLE agents (
+    id SERIAL PRIMARY KEY,
+    name VARCHAR(100) NOT NULL,
+    role VARCHAR(100) NOT NULL,
+    expertise TEXT[] NOT NULL,
+    prompt_template TEXT NOT NULL,
+    knowledge_base_ids INTEGER[],
+    communication_style TEXT,
+    is_active BOOLEAN DEFAULT true,
+    created_at TIMESTAMP DEFAULT NOW()
+);
+
+-- Agent responses
+CREATE TABLE agent_responses (
+    id SERIAL PRIMARY KEY,
+    query_id INTEGER REFERENCES queries(id),
+    agent_id INTEGER REFERENCES agents(id),
+    response TEXT NOT NULL,
+    confidence_score FLOAT,
+    created_at TIMESTAMP DEFAULT NOW()
+);
+
+-- Agent performance
+CREATE TABLE agent_performance (
+    id SERIAL PRIMARY KEY,
+    agent_id INTEGER REFERENCES agents(id),
+    query_count INTEGER DEFAULT 0,
+    avg_rating FLOAT,
+    last_used TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT NOW()
+);
+```
+
+### **🎨 User Experience**
+
+#### **Agent Selection Interface**
+- **Role-Based Filtering**: Filter agents by professional domain
+- **Expertise Matching**: System suggests relevant agents based on question
+- **Agent Profiles**: View agent expertise, knowledge base, and communication style
+- **Custom Selection**: Choose specific agents for your analysis
+- **Agent Recommendations**: AI suggests best agents for your question type
+
+#### **Multi-Agent Analysis Display**
+- **Agent Attribution**: Clear identification of which agent provided each insight
+- **Perspective Tabs**: Switch between individual agent responses
+- **Synthesis View**: Combined analysis with consensus and disagreements
+- **Confidence Indicators**: Show agent confidence in their recommendations
+- **Follow-up Questions**: Ask specific agents for clarification or deeper analysis
+
+#### **Agent Management Dashboard**
+- **Agent Library**: Browse and manage available agents
+- **Performance Metrics**: Track agent usage and effectiveness
+- **Custom Agent Builder**: Create new agents with specific expertise
+- **Knowledge Base Assignment**: Connect agents to relevant document collections
+- **Agent Updates**: Manage agent prompts and knowledge updates
+
+### **🚀 Implementation Phases**
+
+#### **Phase 5.1: Core Framework (Week 1)**
+- [ ] Agent role definition system
+- [ ] Basic agent selection interface
+- [ ] Multi-agent response coordination
+- [ ] Response synthesis engine
+
+#### **Phase 5.2: Pre-Built Agents (Week 2)**
+- [ ] 5 core professional agents (Researcher, CFA, Data Analyst, Accountant, Project Manager)
+- [ ] Agent-specific prompts and personas
+- [ ] Knowledge base integration
+- [ ] Agent performance tracking
+
+#### **Phase 5.3: Advanced Features (Week 3)**
+- [ ] Custom agent creation interface
+- [ ] Agent collaboration and consensus building
+- [ ] Advanced synthesis and conflict resolution
+- [ ] Agent management dashboard
+
+#### **Phase 5.4: Additional Agents (Week 4)**
+- [ ] 5 additional specialized agents (Legal, Marketing, Technical, Business, Inventory)
+- [ ] Agent library and marketplace
+- [ ] Advanced analytics and insights
+- [ ] Agent recommendation system
+
+### **📊 Success Metrics**
+
+#### **Agent Effectiveness**
+- [ ] 90%+ user satisfaction with agent responses
+- [ ] 80%+ accuracy in agent expertise matching
+- [ ] 70%+ improvement in analysis depth and quality
+- [ ] 60%+ reduction in time to comprehensive analysis
+
+#### **User Engagement**
+- [ ] 50%+ increase in query complexity and depth
+- [ ] 40%+ increase in user session duration
+- [ ] 30%+ increase in return usage
+- [ ] 25%+ increase in document utilization
+
+#### **Business Impact**
+- [ ] 80%+ improvement in decision-making quality
+- [ ] 60%+ reduction in research time
+- [ ] 50%+ increase in cross-functional insights
+- [ ] 40%+ improvement in analysis comprehensiveness
+
 ### **🔥 High-Priority Features (Next Phase)**
 
 #### 4.0 Workspace & Department Management

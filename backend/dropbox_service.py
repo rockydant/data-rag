@@ -76,7 +76,74 @@ class DropboxService:
                 
         except Exception as e:
             print(f"❌ Dropbox initialization failed: {e}")
+            # Check if it's a token expiration error
+            if "expired_access_token" in str(e) or "invalid_access_token" in str(e):
+                print("🔄 Access token expired, attempting to refresh...")
+                if self._refresh_access_token():
+                    print("✅ Token refreshed successfully")
+                    return
             self.initialized = False
+
+    def _refresh_access_token(self) -> bool:
+        """Refresh the Dropbox access token using refresh token"""
+        try:
+            # Get configuration from database
+            config = config_db.get_dropbox_config()
+            if not config or not config.get('refresh_token'):
+                print("❌ No refresh token available")
+                return False
+            
+            refresh_token = config['refresh_token']
+            app_key = config.get('app_key') or os.getenv('DROPBOX_APP_KEY')
+            app_secret = config.get('app_secret') or os.getenv('DROPBOX_APP_SECRET')
+            
+            if not app_key or not app_secret:
+                print("❌ App key or secret not available for token refresh")
+                return False
+            
+            # Create OAuth2FlowNoRedirect for token refresh
+            from dropbox.oauth import OAuth2FlowNoRedirect
+            oauth_flow = OAuth2FlowNoRedirect(app_key, app_secret)
+            
+            # Refresh the token
+            oauth_result = oauth_flow.refresh_access_token(refresh_token)
+            
+            # Update the access token
+            self.access_token = oauth_result.access_token
+            self.dbx = dropbox.Dropbox(self.access_token)
+            
+            # Test the connection
+            account_info = self.dbx.users_get_current_account()
+            
+            # Save the new token to database
+            config_db.update_dropbox_tokens(
+                self.access_token,
+                oauth_result.refresh_token,
+                account_info.name.display_name,
+                account_info.email,
+                account_info.account_id
+            )
+            
+            self.initialized = True
+            print(f"✅ Token refreshed successfully for: {account_info.name.display_name}")
+            return True
+            
+        except Exception as e:
+            print(f"❌ Token refresh failed: {e}")
+            return False
+
+    def _handle_token_error(self, error: Exception) -> bool:
+        """Handle token-related errors and attempt refresh"""
+        error_str = str(error)
+        if "expired_access_token" in error_str or "invalid_access_token" in error_str:
+            print("🔄 Token expired during API call, attempting refresh...")
+            if self._refresh_access_token():
+                print("✅ Token refreshed, retrying operation...")
+                return True
+            else:
+                print("❌ Token refresh failed, re-authentication required")
+                return False
+        return False
 
     def get_auth_url(self) -> Dict[str, str]:
         """Generate Dropbox OAuth authorization URL"""
@@ -141,10 +208,12 @@ class DropboxService:
                 if response.status_code == 200:
                     token_data = response.json()
                     access_token = token_data.get("access_token")
+                    refresh_token = token_data.get("refresh_token", "")
                     
                     if access_token:
                         # Store the access token
                         self.access_token = access_token
+                        self.refresh_token = refresh_token
                         self.dbx = dropbox.Dropbox(access_token)
                         
                         # Test the connection
@@ -154,8 +223,10 @@ class DropboxService:
                         # Save tokens to database
                         config_db.update_dropbox_tokens(
                             access_token=access_token,
+                            refresh_token=refresh_token,
                             account_name=account_info.name.display_name,
-                            account_email=account_info.email
+                            account_email=account_info.email,
+                            account_id=account_info.account_id
                         )
                         
                         return {
@@ -250,7 +321,27 @@ class DropboxService:
             return {"shared_folders": shared_folders, "total": len(shared_folders)}
             
         except Exception as e:
-            return {"error": f"Error listing shared folders: {str(e)}"}
+            # Try to handle token errors
+            if self._handle_token_error(e):
+                try:
+                    # Retry the operation with refreshed token
+                    result = self.dbx.sharing_list_folders()
+                    shared_folders = []
+                    for folder in result.entries:
+                        shared_folders.append({
+                            "id": folder.shared_folder_id,
+                            "name": folder.name,
+                            "path": folder.path_lower,
+                            "type": "shared_folder",
+                            "access_type": folder.access_type._value_ if hasattr(folder.access_type, '_value_') else str(folder.access_type),
+                            "is_team_folder": folder.is_team_folder if hasattr(folder, 'is_team_folder') else False,
+                            "owner_display_names": [owner.display_name for owner in folder.owner_display_names] if hasattr(folder, 'owner_display_names') else []
+                        })
+                    return {"shared_folders": shared_folders, "total": len(shared_folders)}
+                except Exception as retry_error:
+                    return {"error": f"Error listing shared folders after token refresh: {str(retry_error)}"}
+            else:
+                return {"error": f"Error listing shared folders: {str(e)}"}
 
     async def list_shared_folder_files(self, shared_folder_id: str, path: str = "/") -> Dict[str, Any]:
         """List files in a specific shared folder"""
