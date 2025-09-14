@@ -50,6 +50,24 @@ import { Subscription } from 'rxjs';
 
       <!-- Connected State -->
       <div *ngIf="dropboxStatus?.connected" class="space-y-6">
+        <!-- Navigation Tabs -->
+        <div class="flex space-x-1 bg-gray-100 p-1 rounded-lg">
+          <button
+            (click)="switchToPersonal()"
+            [class]="currentView === 'personal' ? 'bg-white text-blue-600 shadow-sm' : 'text-gray-600 hover:text-gray-900'"
+            class="flex-1 px-3 py-2 text-sm font-medium rounded-md transition-colors"
+          >
+            📁 Personal Files
+          </button>
+          <button
+            (click)="switchToShared()"
+            [class]="currentView === 'shared' ? 'bg-white text-blue-600 shadow-sm' : 'text-gray-600 hover:text-gray-900'"
+            class="flex-1 px-3 py-2 text-sm font-medium rounded-md transition-colors"
+          >
+            👥 Shared Folders
+          </button>
+        </div>
+
         <!-- Quick Actions -->
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
         <button
@@ -283,6 +301,64 @@ import { Subscription } from 'rxjs';
       </div>
     </div>
 
+    <!-- Shared Folders View -->
+    <div *ngIf="currentView === 'shared'" class="space-y-4">
+      <!-- Shared Folders List -->
+      <div *ngIf="showSharedFolders && sharedFolders.length > 0" class="space-y-4">
+        <div class="flex items-center justify-between">
+          <div>
+            <h3 class="text-sm font-medium text-gray-900">Shared Folders</h3>
+            <p class="text-xs text-gray-500">{{ sharedFolders.length }} shared folders available</p>
+          </div>
+        </div>
+        
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          <div 
+            *ngFor="let folder of sharedFolders" 
+            (click)="browseSharedFolder(folder)"
+            class="p-4 bg-white border border-gray-200 rounded-lg hover:border-blue-300 hover:shadow-md transition-all cursor-pointer"
+          >
+            <div class="flex items-center space-x-3">
+              <div class="w-10 h-10 bg-blue-100 rounded-lg flex items-center justify-center">
+                <svg class="w-5 h-5 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2H5a2 2 0 00-2-2z"></path>
+                </svg>
+              </div>
+              <div class="flex-1 min-w-0">
+                <h4 class="text-sm font-medium text-gray-900 truncate">{{ folder.name }}</h4>
+                <p class="text-xs text-gray-500">{{ folder.access_type }}</p>
+                <p *ngIf="folder.owner_display_names?.length > 0" class="text-xs text-gray-400">
+                  Shared by: {{ folder.owner_display_names.join(', ') }}
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- No Shared Folders State -->
+      <div *ngIf="showSharedFolders && sharedFolders.length === 0 && !isLoadingFiles" class="bg-gray-50 border border-gray-200 rounded-lg p-6 text-center">
+        <div class="w-12 h-12 bg-gray-100 rounded-lg flex items-center justify-center mx-auto mb-4">
+          <svg class="w-6 h-6 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"></path>
+          </svg>
+        </div>
+        <h3 class="text-lg font-medium text-gray-900 mb-2">No Shared Folders</h3>
+        <p class="text-sm text-gray-500 mb-4">You don't have access to any shared folders yet.</p>
+      </div>
+
+      <!-- Loading Shared Folders State -->
+      <div *ngIf="isLoadingFiles && currentView === 'shared'" class="bg-blue-50 border border-blue-200 rounded-lg p-6 text-center">
+        <div class="w-12 h-12 bg-blue-100 rounded-lg flex items-center justify-center mx-auto mb-4">
+          <svg class="w-6 h-6 text-blue-600 animate-spin" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path>
+          </svg>
+        </div>
+        <h3 class="text-lg font-medium text-blue-900 mb-2">Loading Shared Folders</h3>
+        <p class="text-sm text-blue-700">Fetching shared folders from Dropbox...</p>
+      </div>
+    </div>
+
     <!-- Modal for Dropbox Authorization -->
     <app-modal
       [isVisible]="showAuthModal"
@@ -356,6 +432,12 @@ export class DropboxIntegrationComponent implements OnInit, OnDestroy {
   selectedFile: FileNode | null = null;
   selectedFolder: FileNode | null = null;
   showFileTree: boolean = false;
+
+  // Shared folders
+  sharedFolders: any[] = [];
+  selectedSharedFolder: any = null;
+  showSharedFolders: boolean = false;
+  currentView: 'personal' | 'shared' = 'personal';
 
   constructor(
     private apiService: ApiService,
@@ -607,6 +689,81 @@ export class DropboxIntegrationComponent implements OnInit, OnDestroy {
     
     // Update folder path for indexing
     this.folderPath = folder.path;
+  }
+
+  async loadSharedFolders() {
+    try {
+      this.isLoadingFiles = true;
+      this.error = '';
+      
+      const result = await this.apiService.getSharedFolders().toPromise();
+      console.log('Shared folders result:', result);
+      
+      if (result && result.shared_folders) {
+        this.sharedFolders = result.shared_folders;
+        this.showSharedFolders = true;
+        this.currentView = 'shared';
+        console.log('Shared folders loaded:', this.sharedFolders.length);
+      } else if (result && result.error) {
+        this.error = result.error;
+        console.error('Error loading shared folders:', result.error);
+      } else {
+        console.log('No shared folders found');
+        this.sharedFolders = [];
+        this.showSharedFolders = false;
+      }
+    } catch (error) {
+      console.error('Error loading shared folders:', error);
+      this.error = 'Failed to load shared folders';
+    } finally {
+      this.isLoadingFiles = false;
+    }
+  }
+
+  async browseSharedFolder(sharedFolder: any) {
+    try {
+      this.isLoadingFiles = true;
+      this.error = '';
+      this.selectedSharedFolder = sharedFolder;
+      
+      const result = await this.apiService.listSharedFolderFiles(sharedFolder.id, '/').toPromise();
+      console.log('Shared folder files result:', result);
+      
+      if (result && result.files) {
+        this.files = result.files;
+        this.filteredFiles = this.filterSupportedFiles(this.files);
+        this.showFileTree = true;
+        console.log('Shared folder files loaded:', this.files.length);
+        console.log('Supported files for indexing:', this.filteredFiles.length);
+      } else if (result && result.error) {
+        this.error = result.error;
+        console.error('Error loading shared folder files:', result.error);
+      } else {
+        console.log('No files found in shared folder');
+        this.files = [];
+        this.filteredFiles = [];
+        this.showFileTree = false;
+      }
+    } catch (error) {
+      console.error('Error loading shared folder files:', error);
+      this.error = 'Failed to load shared folder files';
+    } finally {
+      this.isLoadingFiles = false;
+    }
+  }
+
+  switchToPersonal() {
+    this.currentView = 'personal';
+    this.showSharedFolders = false;
+    this.selectedSharedFolder = null;
+    this.files = [];
+    this.filteredFiles = [];
+    this.showFileTree = false;
+  }
+
+  switchToShared() {
+    this.currentView = 'shared';
+    this.loadSharedFolders();
   }
 
   formatFileSize(bytes: number): string {

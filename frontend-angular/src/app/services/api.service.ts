@@ -201,6 +201,21 @@ export class ApiService {
     );
   }
 
+  getSharedFolders(): Observable<any> {
+    return this.http.get(`${this.baseUrl}/api/dropbox/shared-folders`).pipe(
+      catchError(this.handleError)
+    );
+  }
+
+  listSharedFolderFiles(sharedFolderId: string, path: string = '/'): Observable<any> {
+    return this.http.post(`${this.baseUrl}/api/dropbox/shared-folder-files`, {
+      shared_folder_id: sharedFolderId,
+      path: path
+    }).pipe(
+      catchError(this.handleError)
+    );
+  }
+
   private handleError(error: HttpErrorResponse): Observable<never> {
     let errorMessage = 'An unknown error occurred';
     

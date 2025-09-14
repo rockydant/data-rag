@@ -947,6 +947,38 @@ async def delete_dropbox_config():
     except Exception as e:
         return {"error": f"Error deleting Dropbox config: {str(e)}"}
 
+@app.get("/api/dropbox/shared-folders")
+async def list_shared_folders():
+    """List shared folders that the user has access to"""
+    if not DROPBOX_AVAILABLE:
+        return {"error": "Dropbox service not available"}
+    
+    try:
+        result = await dropbox_service.list_shared_folders()
+        return result
+        
+    except Exception as e:
+        return {"error": f"Error listing shared folders: {str(e)}"}
+
+@app.post("/api/dropbox/shared-folder-files")
+async def list_shared_folder_files(request: dict):
+    """List files in a specific shared folder"""
+    if not DROPBOX_AVAILABLE:
+        return {"error": "Dropbox service not available"}
+    
+    try:
+        shared_folder_id = request.get("shared_folder_id")
+        path = request.get("path", "/")
+        
+        if not shared_folder_id:
+            return {"error": "shared_folder_id is required"}
+        
+        result = await dropbox_service.list_shared_folder_files(shared_folder_id, path)
+        return result
+        
+    except Exception as e:
+        return {"error": f"Error listing shared folder files: {str(e)}"}
+
 # Chat endpoints
 @app.post("/api/chat/threads")
 async def create_chat_thread(request: dict = None):

@@ -226,6 +226,73 @@ class DropboxService:
         except Exception as e:
             return {"error": f"Failed to list files: {str(e)}"}
 
+    async def list_shared_folders(self) -> Dict[str, Any]:
+        """List shared folders that the user has access to"""
+        if not self.initialized:
+            return {"error": "Dropbox not initialized"}
+        
+        try:
+            # List shared folders
+            result = self.dbx.sharing_list_folders()
+            
+            shared_folders = []
+            for folder in result.entries:
+                shared_folders.append({
+                    "id": folder.shared_folder_id,
+                    "name": folder.name,
+                    "path": folder.path_lower,
+                    "type": "shared_folder",
+                    "access_type": folder.access_type._value_ if hasattr(folder.access_type, '_value_') else str(folder.access_type),
+                    "is_team_folder": folder.is_team_folder if hasattr(folder, 'is_team_folder') else False,
+                    "owner_display_names": [owner.display_name for owner in folder.owner_display_names] if hasattr(folder, 'owner_display_names') else []
+                })
+            
+            return {"shared_folders": shared_folders, "total": len(shared_folders)}
+            
+        except Exception as e:
+            return {"error": f"Error listing shared folders: {str(e)}"}
+
+    async def list_shared_folder_files(self, shared_folder_id: str, path: str = "/") -> Dict[str, Any]:
+        """List files in a specific shared folder"""
+        if not self.initialized:
+            return {"error": "Dropbox not initialized"}
+        
+        try:
+            # Convert root path to empty string for Dropbox API
+            api_path = "" if path == "/" else path
+            
+            # List files in shared folder
+            result = self.dbx.files_list_folder(api_path, shared_folder_id=shared_folder_id)
+            
+            files = []
+            for entry in result.entries:
+                if isinstance(entry, dropbox.files.FileMetadata):
+                    files.append({
+                        "id": entry.id,
+                        "name": entry.name,
+                        "path": entry.path_display,
+                        "size": entry.size,
+                        "modified": entry.server_modified.isoformat() if entry.server_modified else None,
+                        "file_type": self._get_file_type(entry.name),
+                        "shared_folder_id": shared_folder_id,
+                        "source": "dropbox_shared"
+                    })
+                elif isinstance(entry, dropbox.files.FolderMetadata):
+                    files.append({
+                        "id": entry.id,
+                        "name": entry.name,
+                        "path": entry.path_display,
+                        "type": "folder",
+                        "modified": entry.server_modified.isoformat() if entry.server_modified else None,
+                        "shared_folder_id": shared_folder_id,
+                        "source": "dropbox_shared"
+                    })
+            
+            return {"files": files, "total": len(files), "shared_folder_id": shared_folder_id}
+            
+        except Exception as e:
+            return {"error": f"Error listing shared folder files: {str(e)}"}
+
     async def download_file(self, file_path: str) -> Dict[str, Any]:
         """Download file content from Dropbox"""
         if not self.initialized:
