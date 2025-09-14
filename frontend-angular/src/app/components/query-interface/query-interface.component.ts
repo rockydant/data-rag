@@ -2,7 +2,7 @@ import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ApiService } from '../../services/api.service';
-import { QueryRequest, QueryResponse } from '../../models/document.model';
+import { QueryRequest, QueryResponse, Document } from '../../models/document.model';
 
 @Component({
   selector: 'app-query-interface',
@@ -43,19 +43,57 @@ import { QueryRequest, QueryResponse } from '../../models/document.model';
           </select>
         </div>
 
-        <!-- Query Input -->
+        <!-- Query Input with File Upload -->
         <div class="space-y-3 flex-1 flex flex-col">
           <label class="block text-sm font-semibold text-gray-700">
             Your Question
           </label>
-          <textarea
-            [(ngModel)]="queryRequest.query"
-            name="query"
-            class="w-full flex-1 px-4 py-4 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-200 resize-none bg-white text-gray-900 placeholder-gray-500 min-h-[120px]"
-            placeholder="Ask anything about your documents..."
-            [disabled]="isLoading"
-            required>
-          </textarea>
+          <div class="relative flex-1 flex flex-col">
+            <textarea
+              [(ngModel)]="queryRequest.query"
+              name="query"
+              class="w-full flex-1 px-4 py-4 pr-12 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-200 resize-none bg-white text-gray-900 placeholder-gray-500 min-h-[120px]"
+              placeholder="Ask anything about your documents..."
+              [disabled]="isLoading"
+              (dragover)="onDragOver($event)"
+              (dragleave)="onDragLeave($event)"
+              (drop)="onDrop($event)"
+              [class.border-blue-400]="isDragOver"
+              [class.bg-blue-50]="isDragOver"
+              required>
+            </textarea>
+            
+            <!-- Upload Button -->
+            <div class="absolute bottom-3 right-3 flex items-center space-x-2">
+              <input
+                type="file"
+                #fileInput
+                (change)="onFileSelected($event)"
+                accept=".pdf,.txt,.docx,.md,.html"
+                class="hidden"
+                multiple>
+              
+              <button
+                type="button"
+                (click)="fileInput.click()"
+                class="p-2 text-gray-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-all duration-200"
+                title="Upload documents">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"></path>
+                </svg>
+              </button>
+            </div>
+          </div>
+          
+          <!-- Drag and Drop Indicator -->
+          <div *ngIf="isDragOver" class="absolute inset-0 bg-blue-100 bg-opacity-50 border-2 border-dashed border-blue-400 rounded-xl flex items-center justify-center pointer-events-none">
+            <div class="text-center">
+              <svg class="mx-auto h-12 w-12 text-blue-500 mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"></path>
+              </svg>
+              <p class="text-blue-600 font-medium">Drop files here to upload</p>
+            </div>
+          </div>
         </div>
 
         <!-- Submit Button -->
@@ -75,6 +113,36 @@ import { QueryRequest, QueryResponse } from '../../models/document.model';
           </button>
         </div>
       </form>
+
+      <!-- Upload Progress -->
+      <div *ngIf="uploadingFiles.length > 0" class="mt-4 space-y-2">
+        <h4 class="text-sm font-medium text-gray-700">Uploading documents...</h4>
+        <div *ngFor="let file of uploadingFiles" class="flex items-center space-x-3 text-sm">
+          <div class="flex-1">
+            <div class="flex items-center justify-between">
+              <span class="text-gray-600">{{ file.name }}</span>
+              <span class="text-gray-500">{{ file.status }}</span>
+            </div>
+            <div class="w-full bg-gray-200 rounded-full h-2 mt-1">
+              <div class="bg-blue-600 h-2 rounded-full transition-all duration-300" [style.width.%]="file.progress"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Upload Error Message -->
+      <div *ngIf="uploadErrorMessage" class="mt-4 p-3 bg-red-50 border border-red-200 rounded-lg">
+        <div class="flex">
+          <div class="flex-shrink-0">
+            <svg class="h-5 w-5 text-red-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+            </svg>
+          </div>
+          <div class="ml-3">
+            <p class="text-sm text-red-700">{{ uploadErrorMessage }}</p>
+          </div>
+        </div>
+      </div>
 
       <!-- Answer Section -->
       <div *ngIf="queryResponse" class="mt-8 pt-8 border-t border-gray-200">
@@ -167,6 +235,11 @@ export class QueryInterfaceComponent implements OnInit {
   queryResponse: QueryResponse | null = null;
   isLoading = false;
   errorMessage = '';
+  
+  // File upload properties
+  isDragOver = false;
+  uploadingFiles: Array<{name: string, progress: number, status: string}> = [];
+  uploadErrorMessage = '';
 
   constructor(private apiService: ApiService) {}
 
@@ -192,6 +265,83 @@ export class QueryInterfaceComponent implements OnInit {
         this.errorMessage = error.message || 'An error occurred while processing your query.';
         this.isLoading = false;
         console.error('Query error:', error);
+      }
+    });
+  }
+
+  // File upload methods
+  onDragOver(event: DragEvent): void {
+    event.preventDefault();
+    event.stopPropagation();
+    this.isDragOver = true;
+  }
+
+  onDragLeave(event: DragEvent): void {
+    event.preventDefault();
+    event.stopPropagation();
+    this.isDragOver = false;
+  }
+
+  onDrop(event: DragEvent): void {
+    event.preventDefault();
+    event.stopPropagation();
+    this.isDragOver = false;
+    
+    const files = event.dataTransfer?.files;
+    if (files && files.length > 0) {
+      Array.from(files).forEach((file: File) => {
+        this.uploadFile(file);
+      });
+    }
+  }
+
+  onFileSelected(event: any): void {
+    const files = event.target.files;
+    if (!files || files.length === 0) return;
+
+    Array.from(files).forEach((file: any) => {
+      this.uploadFile(file as File);
+    });
+
+    // Reset the input
+    event.target.value = '';
+  }
+
+  uploadFile(file: File): void {
+    // Validate file type
+    const allowedTypes = ['.pdf', '.txt', '.docx', '.md', '.html'];
+    const fileExtension = '.' + file.name.split('.').pop()?.toLowerCase();
+    
+    if (!allowedTypes.includes(fileExtension)) {
+      this.uploadErrorMessage = `File type ${fileExtension} is not supported. Please upload PDF, TXT, DOCX, MD, or HTML files.`;
+      return;
+    }
+
+    const uploadItem = {
+      name: file.name,
+      progress: 0,
+      status: 'Uploading...'
+    };
+    this.uploadingFiles.push(uploadItem);
+    this.uploadErrorMessage = '';
+
+    this.apiService.uploadDocument(file).subscribe({
+      next: (response) => {
+        uploadItem.progress = 100;
+        uploadItem.status = 'Complete';
+        
+        setTimeout(() => {
+          this.uploadingFiles = this.uploadingFiles.filter(f => f !== uploadItem);
+        }, 1000);
+      },
+      error: (error) => {
+        uploadItem.status = 'Failed';
+        this.uploadErrorMessage = error.message || 'Failed to upload document.';
+        console.error('Upload error:', error);
+        
+        setTimeout(() => {
+          this.uploadingFiles = this.uploadingFiles.filter(f => f !== uploadItem);
+        }, 3000);
       }
     });
   }

@@ -1,7 +1,6 @@
 import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { QueryInterfaceComponent } from '../query-interface/query-interface.component';
-import { DocumentManagerComponent } from '../document-manager/document-manager.component';
 import { LangGraphWorkflowsComponent } from '../langgraph-workflows/langgraph-workflows.component';
 import { DropboxIntegrationComponent } from '../dropbox-integration/dropbox-integration.component';
 import { DropboxSettingsComponent } from '../dropbox-settings/dropbox-settings.component';
@@ -16,7 +15,6 @@ import { MongoDBIntegrationComponent } from '../mongodb-integration/mongodb-inte
   imports: [
     CommonModule,
     QueryInterfaceComponent,
-    DocumentManagerComponent,
     LangGraphWorkflowsComponent,
     DropboxIntegrationComponent,
     DropboxSettingsComponent,
@@ -44,21 +42,10 @@ import { MongoDBIntegrationComponent } from '../mongodb-integration/mongodb-inte
       <!-- Tab Content -->
       <div class="tab-content">
         <!-- Dashboard Tab -->
-        <div *ngIf="activeTab === 'dashboard'" class="grid grid-cols-1 xl:grid-cols-4 gap-8">
-          <!-- Main Content Area -->
-          <div class="xl:col-span-3">
-            <!-- Query Interface -->
-            <div class="bg-white rounded-2xl shadow-lg border border-gray-100 overflow-hidden h-full">
-              <app-query-interface></app-query-interface>
-            </div>
-          </div>
-          
-          <!-- Sidebar -->
-          <div class="xl:col-span-1">
-            <!-- Document Management -->
-            <div class="bg-white rounded-2xl shadow-lg border border-gray-100 overflow-hidden">
-              <app-document-manager></app-document-manager>
-            </div>
+        <div *ngIf="activeTab === 'dashboard'" class="grid grid-cols-1 gap-8">
+          <!-- Query Interface - Full Width -->
+          <div class="bg-white rounded-2xl shadow-lg border border-gray-100 overflow-hidden h-full">
+            <app-query-interface></app-query-interface>
           </div>
         </div>
 
