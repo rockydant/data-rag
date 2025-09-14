@@ -64,6 +64,19 @@ class ConfigDatabase:
                 ADD COLUMN IF NOT EXISTS account_id VARCHAR(255)
             """)
             
+            # MongoDB configuration table
+            cursor.execute("""
+                CREATE TABLE IF NOT EXISTS mongodb_config (
+                    id SERIAL PRIMARY KEY,
+                    connection_string TEXT NOT NULL,
+                    database_name VARCHAR(255),
+                    collections_count INTEGER,
+                    is_active BOOLEAN DEFAULT true,
+                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                )
+            """)
+            
             # Application settings table
             cursor.execute("""
                 CREATE TABLE IF NOT EXISTS app_settings (
@@ -223,6 +236,86 @@ class ConfigDatabase:
             
         except Exception as e:
             print(f"❌ Failed to set app setting {key}: {e}")
+            if self.connection:
+                self.connection.rollback()
+            return False
+    
+    def get_mongodb_config(self) -> Optional[Dict[str, Any]]:
+        """Get active MongoDB configuration"""
+        if not self.connection:
+            return None
+        
+        try:
+            cursor = self.connection.cursor(cursor_factory=RealDictCursor)
+            cursor.execute("""
+                SELECT * FROM mongodb_config 
+                WHERE is_active = true 
+                ORDER BY updated_at DESC 
+                LIMIT 1
+            """)
+            result = cursor.fetchone()
+            cursor.close()
+            
+            if result:
+                return dict(result)
+            return None
+            
+        except Exception as e:
+            print(f"❌ Failed to get MongoDB config: {e}")
+            return None
+    
+    def save_mongodb_config(self, config: Dict[str, Any]) -> bool:
+        """Save MongoDB configuration"""
+        if not self.connection:
+            return False
+        
+        try:
+            cursor = self.connection.cursor()
+            
+            # Deactivate existing configs
+            cursor.execute("UPDATE mongodb_config SET is_active = false")
+            
+            # Insert new config
+            cursor.execute("""
+                INSERT INTO mongodb_config (
+                    connection_string, database_name, collections_count, 
+                    is_active, updated_at
+                ) VALUES (%s, %s, %s, %s, %s)
+            """, (
+                config.get('connection_string'),
+                config.get('database_name'),
+                config.get('collections_count'),
+                True,
+                datetime.now()
+            ))
+            
+            self.connection.commit()
+            cursor.close()
+            print("✅ MongoDB configuration saved")
+            return True
+            
+        except Exception as e:
+            print(f"❌ Failed to save MongoDB config: {e}")
+            if self.connection:
+                self.connection.rollback()
+            return False
+    
+    def delete_mongodb_config(self) -> bool:
+        """Delete MongoDB configuration"""
+        if not self.connection:
+            return False
+        
+        try:
+            cursor = self.connection.cursor()
+            cursor.execute("DELETE FROM mongodb_config")
+            
+            self.connection.commit()
+            cursor.close()
+            print("✅ MongoDB configuration deleted")
+            return True
+            
+        except Exception as e:
+            print(f"❌ Failed to delete MongoDB config: {e}")
             if self.connection:
                 self.connection.rollback()
             return False

@@ -8,6 +8,7 @@ import { DropboxSettingsComponent } from '../dropbox-settings/dropbox-settings.c
 import { InternetSearchComponent } from '../internet-search/internet-search.component';
 import { SystemStatusComponent } from '../system-status/system-status.component';
 import { IndexedDocumentsComponent } from '../indexed-documents/indexed-documents.component';
+import { MongoDBIntegrationComponent } from '../mongodb-integration/mongodb-integration.component';
 
 @Component({
   selector: 'app-tab-interface',
@@ -21,7 +22,8 @@ import { IndexedDocumentsComponent } from '../indexed-documents/indexed-document
     DropboxSettingsComponent,
     InternetSearchComponent,
     SystemStatusComponent,
-    IndexedDocumentsComponent
+    IndexedDocumentsComponent,
+    MongoDBIntegrationComponent
   ],
   template: `
     <div class="w-full">
@@ -62,9 +64,17 @@ import { IndexedDocumentsComponent } from '../indexed-documents/indexed-document
 
         <!-- Settings Tab -->
         <div *ngIf="activeTab === 'settings'" class="space-y-8">
-          <!-- Dropbox Settings -->
-          <div class="bg-white rounded-2xl shadow-lg border border-gray-100 overflow-hidden">
-            <app-dropbox-settings></app-dropbox-settings>
+          <!-- Database Integrations -->
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+            <!-- Dropbox Settings -->
+            <div class="bg-white rounded-2xl shadow-lg border border-gray-100 overflow-hidden">
+              <app-dropbox-settings></app-dropbox-settings>
+            </div>
+            
+            <!-- MongoDB Integration -->
+            <div class="bg-white rounded-2xl shadow-lg border border-gray-100 overflow-hidden">
+              <app-mongodb-integration></app-mongodb-integration>
+            </div>
           </div>
           
           <!-- Other Settings -->

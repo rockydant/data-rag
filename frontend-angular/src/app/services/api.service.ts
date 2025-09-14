@@ -276,4 +276,57 @@ export class ApiService {
   addWorkflowFeedback(threadId: string, feedback: string) {
     return this.http.post<any>(`${this.baseUrl}/api/langgraph/workflow/feedback/${threadId}`, { feedback });
   }
+
+  // MongoDB Integration Methods
+  testMongoDBConnection(connectionString: string): Observable<any> {
+    return this.http.post<any>(`${this.baseUrl}/api/mongodb/test-connection`, {
+      connection_string: connectionString
+    }).pipe(
+      catchError(this.handleError)
+    );
+  }
+
+  configureMongoDB(connectionString: string): Observable<any> {
+    return this.http.post<any>(`${this.baseUrl}/api/mongodb/configure`, {
+      connection_string: connectionString
+    }).pipe(
+      catchError(this.handleError)
+    );
+  }
+
+  getMongoDBConfig(): Observable<any> {
+    return this.http.get<any>(`${this.baseUrl}/api/mongodb/config`).pipe(
+      catchError(this.handleError)
+    );
+  }
+
+  connectMongoDB(): Observable<any> {
+    return this.http.post<any>(`${this.baseUrl}/api/mongodb/connect`, {}).pipe(
+      catchError(this.handleError)
+    );
+  }
+
+  getMongoDBCollections(): Observable<any> {
+    return this.http.get<any>(`${this.baseUrl}/api/mongodb/collections`).pipe(
+      catchError(this.handleError)
+    );
+  }
+
+  getMongoDBSampleDocuments(collectionName: string, limit: number = 5): Observable<any> {
+    return this.http.get<any>(`${this.baseUrl}/api/mongodb/collections/${collectionName}/sample?limit=${limit}`).pipe(
+      catchError(this.handleError)
+    );
+  }
+
+  indexMongoDBCollection(request: any): Observable<any> {
+    return this.http.post<any>(`${this.baseUrl}/api/mongodb/index-collection`, request).pipe(
+      catchError(this.handleError)
+    );
+  }
+
+  deleteMongoDBConfig(): Observable<any> {
+    return this.http.delete<any>(`${this.baseUrl}/api/mongodb/config`).pipe(
+      catchError(this.handleError)
+    );
+  }
 }

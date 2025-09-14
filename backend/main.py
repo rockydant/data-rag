@@ -19,6 +19,12 @@ from elasticsearch.exceptions import NotFoundError
 # Import storage module
 from storage import uploaded_documents
 
+# Import MongoDB service
+from mongodb_service import mongodb_service
+
+# Import config database
+from config_database import config_db
+
 # Import WebSocket hub
 from websocket_hub import connection_manager, ProgressTracker
 
@@ -960,6 +966,217 @@ async def delete_dropbox_config():
     except Exception as e:
         return {"error": f"Error deleting Dropbox config: {str(e)}"}
 
+# MongoDB Integration Endpoints
+@app.post("/api/mongodb/test-connection")
+async def test_mongodb_connection(request: Dict[str, Any]):
+    """Test MongoDB connection"""
+    try:
+        connection_string = request.get("connection_string")
+        if not connection_string:
+            return {"error": "Connection string is required"}
+        
+        result = await mongodb_service.test_connection(connection_string)
+        return result
+        
+    except Exception as e:
+        return {"error": f"Error testing MongoDB connection: {str(e)}"}
+
+@app.post("/api/mongodb/configure")
+async def configure_mongodb(request: Dict[str, Any]):
+    """Configure MongoDB connection"""
+    try:
+        connection_string = request.get("connection_string")
+        if not connection_string:
+            return {"error": "Connection string is required"}
+        
+        # Test connection first
+        test_result = await mongodb_service.test_connection(connection_string)
+        if not test_result.get("success"):
+            return test_result
+        
+        # Store configuration in database
+        config_data = {
+            "connection_string": connection_string,
+            "database_name": test_result.get("database_name"),
+            "collections_count": test_result.get("collections_count"),
+            "configured_at": datetime.now().isoformat(),
+            "status": "configured"
+        }
+        
+        # Store configuration using config_database
+        success = config_db.save_mongodb_config(config_data)
+        
+        if not success:
+            return {"error": "Failed to save MongoDB configuration"}
+        
+        return {
+            "success": True,
+            "message": "MongoDB configuration saved successfully",
+            "config": config_data
+        }
+        
+    except Exception as e:
+        return {"error": f"Error configuring MongoDB: {str(e)}"}
+
+@app.get("/api/mongodb/config")
+async def get_mongodb_config():
+    """Get MongoDB configuration"""
+    try:
+        config = config_db.get_mongodb_config()
+        
+        if config:
+            return {
+                "success": True,
+                "config": {
+                    "connection_string": config["connection_string"],
+                    "database_name": config["database_name"],
+                    "collections_count": config["collections_count"],
+                    "configured_at": config["created_at"].isoformat() if config["created_at"] else None,
+                    "status": "configured" if config["is_active"] else "inactive"
+                }
+            }
+        else:
+            return {
+                "success": False,
+                "message": "No MongoDB configuration found"
+            }
+            
+    except Exception as e:
+        return {"error": f"Error getting MongoDB config: {str(e)}"}
+
+@app.post("/api/mongodb/connect")
+async def connect_mongodb():
+    """Connect to MongoDB using stored configuration"""
+    try:
+        # Get stored configuration
+        config_result = await get_mongodb_config()
+        if not config_result.get("success"):
+            return config_result
+        
+        connection_string = config_result["config"]["connection_string"]
+        database_name = config_result["config"]["database_name"]
+        
+        # Connect to MongoDB
+        success = await mongodb_service.connect(connection_string, database_name)
+        
+        if success:
+            return {
+                "success": True,
+                "message": "Connected to MongoDB successfully"
+            }
+        else:
+            return {
+                "success": False,
+                "message": "Failed to connect to MongoDB"
+            }
+            
+    except Exception as e:
+        return {"error": f"Error connecting to MongoDB: {str(e)}"}
+
+@app.get("/api/mongodb/collections")
+async def get_mongodb_collections():
+    """Get MongoDB collections"""
+    try:
+        collections = await mongodb_service.get_collections()
+        return {
+            "success": True,
+            "collections": collections
+        }
+        
+    except Exception as e:
+        return {"error": f"Error getting MongoDB collections: {str(e)}"}
+
+@app.get("/api/mongodb/collections/{collection_name}/sample")
+async def get_mongodb_sample_documents(collection_name: str, limit: int = 5):
+    """Get sample documents from a MongoDB collection"""
+    try:
+        documents = await mongodb_service.get_sample_documents(collection_name, limit)
+        return {
+            "success": True,
+            "collection_name": collection_name,
+            "documents": documents
+        }
+        
+    except Exception as e:
+        return {"error": f"Error getting sample documents: {str(e)}"}
+
+@app.post("/api/mongodb/index-collection")
+async def index_mongodb_collection(request: Dict[str, Any]):
+    """Index documents from a MongoDB collection"""
+    try:
+        collection_name = request.get("collection_name")
+        batch_size = request.get("batch_size", 100)
+        max_documents = request.get("max_documents", 1000)
+        
+        if not collection_name:
+            return {"error": "Collection name is required"}
+        
+        # Connect to MongoDB if not already connected
+        if not mongodb_service.client:
+            config_result = await get_mongodb_config()
+            if not config_result.get("success"):
+                return {"error": "MongoDB not configured"}
+            
+            connection_string = config_result["config"]["connection_string"]
+            database_name = config_result["config"]["database_name"]
+            success = await mongodb_service.connect(connection_string, database_name)
+            if not success:
+                return {"error": "Failed to connect to MongoDB"}
+        
+        # Index the collection
+        result = await mongodb_service.index_collection(collection_name, batch_size, max_documents)
+        
+        if result.get("success"):
+            # Store indexed documents in Elasticsearch
+            indexed_count = 0
+            
+            # Get the database
+            db = mongodb_service.client[mongodb_service.database_name] if mongodb_service.database_name else mongodb_service.client.get_default_database()
+            collection = db[collection_name]
+            
+            # Process documents in batches
+            cursor = collection.find({}).limit(max_documents)
+            
+            for document in cursor:
+                try:
+                    # Process document
+                    doc_data = await mongodb_service._process_document(document, collection_name)
+                    
+                    if doc_data and ELASTICSEARCH_AVAILABLE and es:
+                        # Index in Elasticsearch
+                        es.index(
+                            index="documents",
+                            id=doc_data["id"],
+                            body=doc_data
+                        )
+                        indexed_count += 1
+                        
+                except Exception as e:
+                    logger.error(f"Error indexing document: {e}")
+                    continue
+            
+            result["elasticsearch_indexed"] = indexed_count
+        
+        return result
+        
+    except Exception as e:
+        return {"error": f"Error indexing MongoDB collection: {str(e)}"}
+
+@app.delete("/api/mongodb/config")
+async def delete_mongodb_config():
+    """Delete MongoDB configuration and disconnect"""
+    try:
+        # Disconnect from MongoDB
+        await mongodb_service.disconnect()
+        
+        # Delete configuration using config_database
+        config_db.delete_mongodb_config()
+        
+        return {"message": "MongoDB configuration deleted and disconnected"}
+        
+    except Exception as e:
+        return {"error": f"Error deleting MongoDB config: {str(e)}"}
+
 @app.get("/api/documents/indexed")
 async def list_indexed_documents(
     source: str = None,
@@ -1056,6 +1273,41 @@ async def list_indexed_documents(
                     continue
                 
                 all_documents.append(doc)
+        
+        # Query documents index for MongoDB documents
+        mongodb_query = {
+            "query": {"term": {"source.keyword": "mongodb"}},
+            "size": 1000,
+            "sort": [{"indexed_at": {"order": "desc"}}]
+        }
+        mongodb_response = es.search(index="documents", body=mongodb_query)
+        
+        for hit in mongodb_response["hits"]["hits"]:
+            doc_data = hit["_source"]
+            
+            doc = {
+                "id": doc_data.get("id", hit["_id"]),
+                "title": doc_data.get("title", "Unknown"),
+                "content": doc_data.get("content", "")[:500] + "..." if doc_data.get("content") else "",
+                "source": "mongodb",
+                "file_type": doc_data.get("file_type", "json"),
+                "path": doc_data.get("path", ""),
+                "size": doc_data.get("size", 0),
+                "modified": doc_data.get("modified", ""),
+                "content_hash": doc_data.get("content_hash", ""),
+                "word_count": doc_data.get("word_count", 0),
+                "indexed_at": doc_data.get("indexed_at", ""),
+                "score": hit.get("_score"),
+                "collection_name": doc_data.get("collection_name", "")
+            }
+            
+            # Apply filters for MongoDB documents
+            if source and source != "mongodb":
+                continue
+            if file_type and file_type != doc["file_type"]:
+                continue
+                
+            all_documents.append(doc)
         
         # Sort all documents by indexed_at
         all_documents.sort(key=lambda x: x.get("indexed_at", "1970-01-01T00:00:00"), reverse=True)

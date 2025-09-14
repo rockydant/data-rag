@@ -59,3 +59,6 @@ Pillow==10.1.0
 pytesseract==0.3.10
 python-magic==0.4.27
 chardet==5.2.0
+
+# Database Integration
+pymongo==4.6.1

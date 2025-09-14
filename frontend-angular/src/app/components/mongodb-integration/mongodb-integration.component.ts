@@ -1,0 +1,253 @@
+import { Component, OnInit } from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { FormsModule } from '@angular/forms';
+import { ApiService } from '../../services/api.service';
+
+interface MongoDBConfig {
+  connection_string: string;
+  database_name: string;
+  collections_count: number;
+  configured_at: string;
+  status: string;
+}
+
+interface MongoDBCollection {
+  name: string;
+  document_count: number;
+  size_bytes: number;
+  size_mb: number;
+}
+
+@Component({
+  selector: 'app-mongodb-integration',
+  standalone: true,
+  imports: [CommonModule, FormsModule],
+  templateUrl: './mongodb-integration.component.html',
+  styleUrls: ['./mongodb-integration.component.css']
+})
+export class MongoDBIntegrationComponent implements OnInit {
+  config: MongoDBConfig | null = null;
+  collections: MongoDBCollection[] = [];
+  isLoading = false;
+  error = '';
+  success = '';
+  
+  // Configuration form
+  connectionString = '';
+  isConfiguring = false;
+  
+  // Collections
+  selectedCollection = '';
+  isIndexing = false;
+  indexingProgress = 0;
+  indexingStatus = '';
+  
+  // Sample documents
+  sampleDocuments: any[] = [];
+  showSampleDocuments = false;
+  isLoadingSamples = false;
+
+  constructor(private apiService: ApiService) {}
+
+  ngOnInit() {
+    this.loadConfig();
+  }
+
+  async loadConfig() {
+    this.isLoading = true;
+    this.error = '';
+    
+    try {
+      const result = await this.apiService.getMongoDBConfig().toPromise();
+      
+      if (result.success) {
+        this.config = result.config;
+        this.connectionString = result.config.connection_string;
+        await this.loadCollections();
+      } else {
+        this.config = null;
+      }
+    } catch (error) {
+      console.error('Error loading MongoDB config:', error);
+      this.error = 'Failed to load MongoDB configuration';
+    } finally {
+      this.isLoading = false;
+    }
+  }
+
+  async testConnection() {
+    if (!this.connectionString.trim()) {
+      this.error = 'Please enter a MongoDB connection string';
+      return;
+    }
+
+    this.isLoading = true;
+    this.error = '';
+    this.success = '';
+
+    try {
+      const result = await this.apiService.testMongoDBConnection(this.connectionString).toPromise();
+      
+      if (result.success) {
+        this.success = `Connection successful! Found ${result.collections_count} collections in database "${result.database_name}"`;
+      } else {
+        this.error = result.message || 'Connection failed';
+      }
+    } catch (error) {
+      console.error('Error testing MongoDB connection:', error);
+      this.error = 'Failed to test MongoDB connection';
+    } finally {
+      this.isLoading = false;
+    }
+  }
+
+  async configureMongoDB() {
+    if (!this.connectionString.trim()) {
+      this.error = 'Please enter a MongoDB connection string';
+      return;
+    }
+
+    this.isConfiguring = true;
+    this.error = '';
+    this.success = '';
+
+    try {
+      const result = await this.apiService.configureMongoDB(this.connectionString).toPromise();
+      
+      if (result.success) {
+        this.success = result.message;
+        await this.loadConfig();
+      } else {
+        this.error = result.message || 'Configuration failed';
+      }
+    } catch (error) {
+      console.error('Error configuring MongoDB:', error);
+      this.error = 'Failed to configure MongoDB';
+    } finally {
+      this.isConfiguring = false;
+    }
+  }
+
+  async loadCollections() {
+    if (!this.config) return;
+
+    this.isLoading = true;
+    this.error = '';
+
+    try {
+      // Connect to MongoDB first
+      const connectResult = await this.apiService.connectMongoDB().toPromise();
+      
+      if (connectResult.success) {
+        const result = await this.apiService.getMongoDBCollections().toPromise();
+        
+        if (result.success) {
+          this.collections = result.collections;
+        } else {
+          this.error = 'Failed to load collections';
+        }
+      } else {
+        this.error = 'Failed to connect to MongoDB';
+      }
+    } catch (error) {
+      console.error('Error loading collections:', error);
+      this.error = 'Failed to load MongoDB collections';
+    } finally {
+      this.isLoading = false;
+    }
+  }
+
+  async loadSampleDocuments(collectionName: string) {
+    this.isLoadingSamples = true;
+    this.error = '';
+
+    try {
+      const result = await this.apiService.getMongoDBSampleDocuments(collectionName, 5).toPromise();
+      
+      if (result.success) {
+        this.sampleDocuments = result.documents;
+        this.showSampleDocuments = true;
+      } else {
+        this.error = 'Failed to load sample documents';
+      }
+    } catch (error) {
+      console.error('Error loading sample documents:', error);
+      this.error = 'Failed to load sample documents';
+    } finally {
+      this.isLoadingSamples = false;
+    }
+  }
+
+  async indexCollection(collectionName: string) {
+    this.isIndexing = true;
+    this.indexingProgress = 0;
+    this.indexingStatus = 'Starting indexing...';
+    this.error = '';
+
+    try {
+      const result = await this.apiService.indexMongoDBCollection({
+        collection_name: collectionName,
+        batch_size: 100,
+        max_documents: 1000
+      }).toPromise();
+      
+      if (result.success) {
+        this.indexingStatus = `Successfully indexed ${result.indexed} documents`;
+        this.indexingProgress = 100;
+        this.success = `Indexed ${result.indexed} documents from ${collectionName}`;
+        
+        // Refresh collections to update counts
+        await this.loadCollections();
+      } else {
+        this.error = result.message || 'Indexing failed';
+        this.indexingStatus = 'Indexing failed';
+      }
+    } catch (error) {
+      console.error('Error indexing collection:', error);
+      this.error = 'Failed to index collection';
+      this.indexingStatus = 'Indexing failed';
+    } finally {
+      this.isIndexing = false;
+    }
+  }
+
+  async deleteConfig() {
+    if (!confirm('Are you sure you want to delete the MongoDB configuration? This will disconnect from MongoDB.')) {
+      return;
+    }
+
+    this.isLoading = true;
+    this.error = '';
+
+    try {
+      const result = await this.apiService.deleteMongoDBConfig().toPromise();
+      
+      this.success = result.message;
+      this.config = null;
+      this.collections = [];
+      this.connectionString = '';
+    } catch (error) {
+      console.error('Error deleting MongoDB config:', error);
+      this.error = 'Failed to delete MongoDB configuration';
+    } finally {
+      this.isLoading = false;
+    }
+  }
+
+  formatFileSize(bytes: number): string {
+    if (bytes === 0) return '0 B';
+    const k = 1024;
+    const sizes = ['B', 'KB', 'MB', 'GB'];
+    const i = Math.floor(Math.log(bytes) / Math.log(k));
+    return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+  }
+
+  closeSampleDocuments() {
+    this.showSampleDocuments = false;
+    this.sampleDocuments = [];
+  }
+
+  formatJson(obj: any): string {
+    return JSON.stringify(obj, null, 2);
+  }
+}
