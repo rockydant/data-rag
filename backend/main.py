@@ -1251,12 +1251,24 @@ async def list_indexed_documents(
                 if not created_at:
                     created_at = "2025-09-14T21:15:00.000Z"  # Use today's date
                 
+                # Get file type from Elasticsearch or infer from title
+                file_type = doc_data.get("file_type")
+                if not file_type:
+                    # Fallback: infer from title
+                    title = doc_data.get("title", "")
+                    if title.endswith(".pdf"):
+                        file_type = "pdf"
+                    elif title.endswith(".md"):
+                        file_type = "md"
+                    else:
+                        file_type = "txt"
+                
                 doc = {
                     "id": doc_id,
                     "title": doc_data.get("title", "Unknown"),
                     "content": doc_data.get("content", "")[:500] + "..." if doc_data.get("content") else "",
                     "source": "manual_upload",
-                    "file_type": "pdf" if doc_data.get("title", "").endswith(".pdf") else "txt",
+                    "file_type": file_type,
                     "path": f"/manual_upload/{doc_data.get('title', 'unknown')}",
                     "size": len(doc_data.get("content", "")) if doc_data.get("content") else 0,
                     "modified": created_at,
@@ -1784,6 +1796,53 @@ async def upload_file(file: UploadFile = File(...)):
         }
         uploaded_documents.append(new_document)
         
+        # Index in Elasticsearch if available
+        if ELASTICSEARCH_AVAILABLE and es:
+            try:
+                # Determine file type from extension
+                file_extension = file.filename.lower().split('.')[-1] if '.' in file.filename else 'txt'
+                # Map common extensions to proper file types
+                file_type_mapping = {
+                    'md': 'md',
+                    'markdown': 'md',
+                    'txt': 'txt',
+                    'pdf': 'pdf',
+                    'docx': 'docx',
+                    'doc': 'doc',
+                    'csv': 'csv',
+                    'xlsx': 'xlsx',
+                    'xls': 'xls',
+                    'png': 'png',
+                    'jpg': 'jpg',
+                    'jpeg': 'jpeg',
+                    'py': 'python',
+                    'js': 'javascript',
+                    'html': 'html',
+                    'css': 'css',
+                    'json': 'json'
+                }
+                file_type = file_type_mapping.get(file_extension, file_extension)
+                
+                # Create document for Elasticsearch
+                es_doc = {
+                    "document_id": doc_id,
+                    "title": file.filename,
+                    "content": extracted_text,
+                    "created_at": datetime.now().isoformat(),
+                    "file_type": file_type,
+                    "source": "manual_upload"
+                }
+                
+                # Index in rag_documents
+                es.index(
+                    index="rag_documents",
+                    id=doc_id,
+                    body=es_doc
+                )
+                print(f"✅ Indexed {file.filename} in Elasticsearch")
+            except Exception as e:
+                print(f"⚠️ Error indexing {file.filename} in Elasticsearch: {e}")
+        
         # Add to LangChain vector store if available
         if LANGCHAIN_AVAILABLE and langchain_service.initialized:
             try:
@@ -1796,7 +1855,8 @@ async def upload_file(file: UploadFile = File(...)):
             "id": doc_id,
             "status": "indexed",
             "message": "File uploaded and indexed successfully",
-            "langchain_enabled": LANGCHAIN_AVAILABLE and langchain_service.initialized
+            "langchain_enabled": LANGCHAIN_AVAILABLE and langchain_service.initialized,
+            "elasticsearch_indexed": ELASTICSEARCH_AVAILABLE and es is not None
         }
     except Exception as e:
         return {"error": f"Error uploading file: {str(e)}"}
@@ -1823,6 +1883,139 @@ async def reload_documents():
         }
     except Exception as e:
         return {"error": f"Error reloading documents: {str(e)}"}
+
+@app.post("/api/documents/sync-to-elasticsearch")
+async def sync_documents_to_elasticsearch():
+    """Sync all uploaded documents to Elasticsearch"""
+    try:
+        if not ELASTICSEARCH_AVAILABLE or not es:
+            return {"error": "Elasticsearch not available"}
+        
+        synced_count = 0
+        for doc in uploaded_documents:
+            try:
+                # Check if document already exists in Elasticsearch
+                if es.exists(index="rag_documents", id=doc["id"]):
+                    continue
+                
+                # Determine file type from filename
+                filename = doc.get("title", "")
+                file_extension = filename.lower().split('.')[-1] if '.' in filename else 'txt'
+                # Map common extensions to proper file types
+                file_type_mapping = {
+                    'md': 'md',
+                    'markdown': 'md',
+                    'txt': 'txt',
+                    'pdf': 'pdf',
+                    'docx': 'docx',
+                    'doc': 'doc',
+                    'csv': 'csv',
+                    'xlsx': 'xlsx',
+                    'xls': 'xls',
+                    'png': 'png',
+                    'jpg': 'jpg',
+                    'jpeg': 'jpeg',
+                    'py': 'python',
+                    'js': 'javascript',
+                    'html': 'html',
+                    'css': 'css',
+                    'json': 'json'
+                }
+                file_type = file_type_mapping.get(file_extension, file_extension)
+                
+                # Create document for Elasticsearch
+                es_doc = {
+                    "document_id": doc["id"],
+                    "title": doc["title"],
+                    "content": doc.get("full_content", ""),
+                    "created_at": doc.get("created_at", datetime.now().isoformat()),
+                    "file_type": file_extension,
+                    "source": "manual_upload"
+                }
+                
+                # Index in rag_documents
+                es.index(
+                    index="rag_documents",
+                    id=doc["id"],
+                    body=es_doc
+                )
+                synced_count += 1
+                print(f"✅ Synced {doc['title']} to Elasticsearch")
+                
+            except Exception as e:
+                print(f"⚠️ Error syncing {doc.get('title', 'unknown')} to Elasticsearch: {e}")
+                continue
+        
+        return {
+            "message": f"Synced {synced_count} documents to Elasticsearch",
+            "total_documents": len(uploaded_documents),
+            "synced_count": synced_count
+        }
+        
+    except Exception as e:
+        return {"error": f"Error syncing documents to Elasticsearch: {str(e)}"}
+
+@app.post("/api/documents/update-file-types")
+async def update_file_types():
+    """Update file types for existing documents in Elasticsearch"""
+    try:
+        if not ELASTICSEARCH_AVAILABLE or not es:
+            return {"error": "Elasticsearch not available"}
+        
+        # File type mapping
+        file_type_mapping = {
+            'md': 'md',
+            'markdown': 'md',
+            'txt': 'txt',
+            'pdf': 'pdf',
+            'docx': 'docx',
+            'doc': 'doc',
+            'csv': 'csv',
+            'xlsx': 'xlsx',
+            'xls': 'xls',
+            'png': 'png',
+            'jpg': 'jpg',
+            'jpeg': 'jpeg',
+            'py': 'python',
+            'js': 'javascript',
+            'html': 'html',
+            'css': 'css',
+            'json': 'json'
+        }
+        
+        updated_count = 0
+        
+        # Update documents in rag_documents index
+        if es.indices.exists(index="rag_documents"):
+            # Get all documents
+            response = es.search(index="rag_documents", body={"size": 1000})
+            
+            for hit in response["hits"]["hits"]:
+                doc_id = hit["_id"]
+                doc_source = hit["_source"]
+                title = doc_source.get("title", "")
+                
+                # Determine correct file type
+                file_extension = title.lower().split('.')[-1] if '.' in title else 'txt'
+                correct_file_type = file_type_mapping.get(file_extension, file_extension)
+                
+                # Update if file type is different
+                if doc_source.get("file_type") != correct_file_type:
+                    es.update(
+                        index="rag_documents",
+                        id=doc_id,
+                        body={"doc": {"file_type": correct_file_type}}
+                    )
+                    updated_count += 1
+                    print(f"✅ Updated {title} file type to {correct_file_type}")
+        
+        return {
+            "message": f"Updated file types for {updated_count} documents",
+            "updated_count": updated_count
+        }
+        
+    except Exception as e:
+        return {"error": f"Error updating file types: {str(e)}"}
 
 @app.post("/api/query")
 async def query_documents(request: QueryRequest):
