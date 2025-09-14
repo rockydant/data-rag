@@ -51,10 +51,17 @@ class ConfigDatabase:
                     token_expires_at TIMESTAMP,
                     account_name VARCHAR(255),
                     account_email VARCHAR(255),
+                    account_id VARCHAR(255),
                     is_active BOOLEAN DEFAULT true,
                     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
                     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
                 )
+            """)
+            
+            # Add account_id column if it doesn't exist (migration)
+            cursor.execute("""
+                ALTER TABLE dropbox_config 
+                ADD COLUMN IF NOT EXISTS account_id VARCHAR(255)
             """)
             
             # Application settings table
@@ -119,8 +126,8 @@ class ConfigDatabase:
                 INSERT INTO dropbox_config (
                     app_key, app_secret, redirect_uri, access_token, 
                     refresh_token, token_expires_at, account_name, 
-                    account_email, is_active, updated_at
-                ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                    account_email, account_id, is_active, updated_at
+                ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
             """, (
                 config.get('app_key'),
                 config.get('app_secret'),
@@ -130,6 +137,7 @@ class ConfigDatabase:
                 config.get('token_expires_at'),
                 config.get('account_name'),
                 config.get('account_email'),
+                config.get('account_id'),
                 True,
                 datetime.now()
             ))
@@ -147,7 +155,7 @@ class ConfigDatabase:
     
     def update_dropbox_tokens(self, access_token: str, refresh_token: str = None, 
                             expires_at: datetime = None, account_name: str = None, 
-                            account_email: str = None) -> bool:
+                            account_email: str = None, account_id: str = None) -> bool:
         """Update Dropbox tokens for active configuration"""
         if not self.connection:
             return False
@@ -157,9 +165,9 @@ class ConfigDatabase:
             cursor.execute("""
                 UPDATE dropbox_config 
                 SET access_token = %s, refresh_token = %s, token_expires_at = %s,
-                    account_name = %s, account_email = %s, updated_at = %s
+                    account_name = %s, account_email = %s, account_id = %s, updated_at = %s
                 WHERE is_active = true
-            """, (access_token, refresh_token, expires_at, account_name, account_email, datetime.now()))
+            """, (access_token, refresh_token, expires_at, account_name, account_email, account_id, datetime.now()))
             
             self.connection.commit()
             cursor.close()

@@ -305,42 +305,63 @@ class DropboxService:
         try:
             # List shared folders
             result = self.dbx.sharing_list_folders()
+            print(f"Debug: sharing_list_folders result: {result}")
+            print(f"Debug: result type: {type(result)}")
+            print(f"Debug: result.entries: {result.entries if hasattr(result, 'entries') else 'No entries attribute'}")
             
             shared_folders = []
-            for folder in result.entries:
-                shared_folders.append({
-                    "id": folder.shared_folder_id,
-                    "name": folder.name,
-                    "path": folder.path_lower,
-                    "type": "shared_folder",
-                    "access_type": folder.access_type._value_ if hasattr(folder.access_type, '_value_') else str(folder.access_type),
-                    "is_team_folder": folder.is_team_folder if hasattr(folder, 'is_team_folder') else False,
-                    "owner_display_names": [owner.display_name for owner in folder.owner_display_names] if hasattr(folder, 'owner_display_names') else []
-                })
+            
+            # Check if result has entries and it's not None
+            if hasattr(result, 'entries') and result.entries is not None:
+                for folder in result.entries:
+                    shared_folders.append({
+                        "id": folder.shared_folder_id,
+                        "name": folder.name,
+                        "path": folder.path_lower,
+                        "type": "shared_folder",
+                        "access_type": folder.access_type._value_ if hasattr(folder.access_type, '_value_') else str(folder.access_type),
+                        "is_team_folder": folder.is_team_folder if hasattr(folder, 'is_team_folder') else False,
+                        "owner_display_names": [owner.display_name for owner in folder.owner_display_names] if hasattr(folder, 'owner_display_names') and folder.owner_display_names is not None and folder.owner_display_names != 'NOT_SET' else []
+                    })
+            else:
+                print("Debug: No shared folders found or entries is None")
             
             return {"shared_folders": shared_folders, "total": len(shared_folders)}
             
         except Exception as e:
+            print(f"Debug: Exception caught in list_shared_folders: {e}")
+            print(f"Debug: Exception type: {type(e)}")
+            
             # Try to handle token errors
             if self._handle_token_error(e):
                 try:
                     # Retry the operation with refreshed token
                     result = self.dbx.sharing_list_folders()
+                    print(f"Debug: Retry - sharing_list_folders result: {result}")
+                    
                     shared_folders = []
-                    for folder in result.entries:
-                        shared_folders.append({
-                            "id": folder.shared_folder_id,
-                            "name": folder.name,
-                            "path": folder.path_lower,
-                            "type": "shared_folder",
-                            "access_type": folder.access_type._value_ if hasattr(folder.access_type, '_value_') else str(folder.access_type),
-                            "is_team_folder": folder.is_team_folder if hasattr(folder, 'is_team_folder') else False,
-                            "owner_display_names": [owner.display_name for owner in folder.owner_display_names] if hasattr(folder, 'owner_display_names') else []
-                        })
+                    
+                    # Check if result has entries and it's not None
+                    if hasattr(result, 'entries') and result.entries is not None:
+                        for folder in result.entries:
+                            shared_folders.append({
+                                "id": folder.shared_folder_id,
+                                "name": folder.name,
+                                "path": folder.path_lower,
+                                "type": "shared_folder",
+                                "access_type": folder.access_type._value_ if hasattr(folder.access_type, '_value_') else str(folder.access_type),
+                                "is_team_folder": folder.is_team_folder if hasattr(folder, 'is_team_folder') else False,
+                                "owner_display_names": [owner.display_name for owner in folder.owner_display_names] if hasattr(folder, 'owner_display_names') and folder.owner_display_names is not None and folder.owner_display_names != 'NOT_SET' else []
+                            })
+                    else:
+                        print("Debug: Retry - No shared folders found or entries is None")
+                    
                     return {"shared_folders": shared_folders, "total": len(shared_folders)}
                 except Exception as retry_error:
+                    print(f"Debug: Retry error: {retry_error}")
                     return {"error": f"Error listing shared folders after token refresh: {str(retry_error)}"}
             else:
+                print(f"Debug: Not a token error, returning original error: {e}")
                 return {"error": f"Error listing shared folders: {str(e)}"}
 
     async def list_shared_folder_files(self, shared_folder_id: str, path: str = "/") -> Dict[str, Any]:
