@@ -55,6 +55,8 @@ export class MongoDBIntegrationComponent implements OnInit {
   isIndexing = false;
   indexingProgress = 0;
   indexingStatus = '';
+  indexingCollection = ''; // Track which collection is currently being indexed
+  indexedCollections = new Set<string>(); // Track which collections have been indexed
   
   // Sample documents
   sampleDocuments: any[] = [];
@@ -242,9 +244,15 @@ export class MongoDBIntegrationComponent implements OnInit {
   }
 
   async indexCollection(collectionName: string) {
+    // Prevent multiple indexing operations
+    if (this.isIndexing && this.indexingCollection) {
+      return;
+    }
+
     this.isIndexing = true;
+    this.indexingCollection = collectionName;
     this.indexingProgress = 0;
-    this.indexingStatus = 'Starting indexing...';
+    this.indexingStatus = `Starting indexing for ${collectionName}...`;
     this.error = '';
 
     try {
@@ -255,23 +263,36 @@ export class MongoDBIntegrationComponent implements OnInit {
       }).toPromise();
       
       if (result.success) {
-        this.indexingStatus = `Successfully indexed ${result.indexed} documents`;
+        this.indexingStatus = `Successfully indexed ${result.indexed} documents from ${collectionName}`;
         this.indexingProgress = 100;
         this.success = `Indexed ${result.indexed} documents from ${collectionName}`;
+        
+        // Mark this collection as indexed
+        this.indexedCollections.add(collectionName);
         
         // Refresh collections to update counts
         await this.loadCollections();
       } else {
         this.error = result.message || 'Indexing failed';
-        this.indexingStatus = 'Indexing failed';
+        this.indexingStatus = `Indexing failed for ${collectionName}`;
       }
     } catch (error) {
       console.error('Error indexing collection:', error);
       this.error = 'Failed to index collection';
-      this.indexingStatus = 'Indexing failed';
+      this.indexingStatus = `Indexing failed for ${collectionName}`;
     } finally {
       this.isIndexing = false;
+      this.indexingCollection = '';
     }
+  }
+
+  // Helper methods for button states
+  isCollectionIndexing(collectionName: string): boolean {
+    return this.isIndexing && this.indexingCollection === collectionName;
+  }
+
+  isCollectionIndexed(collectionName: string): boolean {
+    return this.indexedCollections.has(collectionName);
   }
 
   async deleteConfig() {
