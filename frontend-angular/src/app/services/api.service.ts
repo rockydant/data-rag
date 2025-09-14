@@ -343,4 +343,10 @@ export class ApiService {
       catchError(this.handleError)
     );
   }
+
+  getMongoDBCollectionsIndexingStatus(): Observable<any> {
+    return this.http.get<any>(`${this.baseUrl}/api/mongodb/collections/indexing-status`).pipe(
+      catchError(this.handleError)
+    );
+  }
 }

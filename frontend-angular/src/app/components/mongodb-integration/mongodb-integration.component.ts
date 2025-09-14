@@ -82,6 +82,7 @@ export class MongoDBIntegrationComponent implements OnInit {
         this.selectedDatabase = result.config.database_name;
         await this.loadCollections();
         await this.loadDatabases();
+        await this.loadIndexingStatus();
       } else {
         this.config = null;
       }
@@ -194,6 +195,35 @@ export class MongoDBIntegrationComponent implements OnInit {
     }
   }
 
+  async loadIndexingStatus() {
+    if (!this.config) return;
+
+    try {
+      console.log('Loading indexing status...');
+      const result = await this.apiService.getMongoDBCollectionsIndexingStatus().toPromise();
+      
+      if (result.success) {
+        // Clear existing indexed collections
+        this.indexedCollections.clear();
+        
+        // Update indexed collections based on actual status
+        for (const [collectionName, status] of Object.entries(result.indexing_status)) {
+          if ((status as any).indexed) {
+            this.indexedCollections.add(collectionName);
+          }
+        }
+        
+        console.log('Loaded indexing status:', result.indexing_status);
+        console.log('Indexed collections:', Array.from(this.indexedCollections));
+      } else {
+        console.error('Failed to load indexing status:', result);
+      }
+    } catch (error) {
+      console.error('Error loading indexing status:', error);
+      // Don't show error for indexing status loading as it's not critical
+    }
+  }
+
   async switchDatabase() {
     if (!this.selectedDatabase) {
       this.error = 'Please select a database to switch to';
@@ -272,6 +302,9 @@ export class MongoDBIntegrationComponent implements OnInit {
         
         // Refresh collections to update counts
         await this.loadCollections();
+        
+        // Refresh indexing status to get accurate counts
+        await this.loadIndexingStatus();
       } else {
         this.error = result.message || 'Indexing failed';
         this.indexingStatus = `Indexing failed for ${collectionName}`;

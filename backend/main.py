@@ -1254,6 +1254,58 @@ async def delete_mongodb_config():
     except Exception as e:
         return {"error": f"Error deleting MongoDB config: {str(e)}"}
 
+@app.get("/api/mongodb/collections/indexing-status")
+async def get_collections_indexing_status():
+    """Get indexing status for all MongoDB collections"""
+    try:
+        logger.info(f"MongoDB client available: {mongodb_service.client is not None}")
+        logger.info(f"Elasticsearch available: {ELASTICSEARCH_AVAILABLE}")
+        logger.info(f"Elasticsearch client available: {es is not None}")
+        
+        if not mongodb_service.client or not ELASTICSEARCH_AVAILABLE or not es:
+            return {"error": "MongoDB or Elasticsearch not available"}
+        
+        # Get all collections
+        collections = await mongodb_service.get_collections()
+        indexing_status = {}
+        
+        for collection in collections:
+            collection_name = collection["name"]
+            
+            # Check if any documents from this collection exist in Elasticsearch
+            search_body = {
+                "query": {
+                    "bool": {
+                        "must": [
+                            {"term": {"source.keyword": "mongodb"}},
+                            {"wildcard": {"title.keyword": f"{collection_name}/*"}}
+                        ]
+                    }
+                },
+                "size": 0  # We only need the count
+            }
+            
+            try:
+                response = es.search(index="documents", body=search_body)
+                indexed_count = response["hits"]["total"]["value"]
+                indexing_status[collection_name] = {
+                    "indexed": indexed_count > 0,
+                    "indexed_count": indexed_count,
+                    "total_documents": collection.get("document_count", 0)
+                }
+            except Exception as e:
+                indexing_status[collection_name] = {
+                    "indexed": False,
+                    "indexed_count": 0,
+                    "total_documents": collection.get("document_count", 0),
+                    "error": str(e)
+                }
+        
+        return {"success": True, "indexing_status": indexing_status}
+        
+    except Exception as e:
+        return {"error": f"Error getting indexing status: {str(e)}"}
+
 @app.get("/api/documents/indexed")
 async def list_indexed_documents(
     source: str = None,
