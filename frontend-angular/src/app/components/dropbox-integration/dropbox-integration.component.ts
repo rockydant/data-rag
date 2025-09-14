@@ -499,8 +499,11 @@ export class DropboxIntegrationComponent implements OnInit, OnDestroy {
     this.filteredFiles = [];
     
     try {
-      console.log('Calling API with path:', this.folderPath);
-      const result = await this.apiService.listDropboxFiles(this.folderPath, true).toPromise();
+      // Validate folder path before making API call
+      const pathToUse = this.folderPath && this.folderPath.startsWith('/') ? this.folderPath : '';
+      console.log('Calling API with path:', pathToUse);
+      
+      const result = await this.apiService.listDropboxFiles(pathToUse, true).toPromise();
       console.log('Dropbox list files result:', result);
       
       if (result && result.files) {
@@ -628,8 +631,13 @@ export class DropboxIntegrationComponent implements OnInit, OnDestroy {
     this.selectedFile = null;
     console.log('Folder selected:', folder);
     
-    // Update folder path for indexing
-    this.folderPath = folder.path;
+    // Validate folder path before setting it
+    if (folder.path && folder.path.startsWith('/')) {
+      this.folderPath = folder.path;
+    } else {
+      console.warn('Invalid folder path:', folder.path);
+      // Don't set invalid paths
+    }
   }
 
 
