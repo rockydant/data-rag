@@ -2,8 +2,7 @@ import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { QueryInterfaceComponent } from '../query-interface/query-interface.component';
 import { LangGraphWorkflowsComponent } from '../langgraph-workflows/langgraph-workflows.component';
-import { DropboxIntegrationComponent } from '../dropbox-integration/dropbox-integration.component';
-import { DropboxSettingsComponent } from '../dropbox-settings/dropbox-settings.component';
+import { DropboxUnifiedComponent } from '../dropbox-unified/dropbox-unified.component';
 import { InternetSearchComponent } from '../internet-search/internet-search.component';
 import { SystemStatusComponent } from '../system-status/system-status.component';
 import { IndexedDocumentsComponent } from '../indexed-documents/indexed-documents.component';
@@ -16,8 +15,7 @@ import { MongoDBIntegrationComponent } from '../mongodb-integration/mongodb-inte
     CommonModule,
     QueryInterfaceComponent,
     LangGraphWorkflowsComponent,
-    DropboxIntegrationComponent,
-    DropboxSettingsComponent,
+    DropboxUnifiedComponent,
     InternetSearchComponent,
     SystemStatusComponent,
     IndexedDocumentsComponent,
@@ -53,9 +51,9 @@ import { MongoDBIntegrationComponent } from '../mongodb-integration/mongodb-inte
         <div *ngIf="activeTab === 'settings'" class="space-y-8">
           <!-- Database Integrations -->
           <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
-            <!-- Dropbox Settings -->
+            <!-- Dropbox Integration (Unified) -->
             <div class="bg-white rounded-2xl shadow-lg border border-gray-100 overflow-hidden">
-              <app-dropbox-settings></app-dropbox-settings>
+              <app-dropbox-unified></app-dropbox-unified>
             </div>
             
             <!-- MongoDB Integration -->
@@ -71,9 +69,14 @@ import { MongoDBIntegrationComponent } from '../mongodb-integration/mongodb-inte
               <app-langgraph-workflows></app-langgraph-workflows>
             </div>
             
-            <!-- Dropbox Integration -->
-            <div class="bg-white rounded-2xl shadow-lg border border-gray-100 overflow-hidden">
-              <app-dropbox-integration></app-dropbox-integration>
+            <!-- Placeholder for future integrations -->
+            <div class="bg-white rounded-2xl shadow-lg border border-gray-100 overflow-hidden p-8 text-center">
+              <div class="text-gray-400">
+                <svg class="w-12 h-12 mx-auto mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6"></path>
+                </svg>
+                <p class="text-sm">More integrations coming soon</p>
+              </div>
             </div>
           </div>
         </div>

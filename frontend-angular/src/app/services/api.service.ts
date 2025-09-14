@@ -61,7 +61,8 @@ export class ApiService {
           langchain: response.services?.langchain === 'healthy',
           langgraph: response.services?.langgraph === 'healthy',
           internetSearch: response.services?.internet_search === 'healthy',
-          dropbox: response.services?.dropbox === 'healthy'
+          dropbox: response.services?.dropbox === 'healthy',
+          mongodb: response.services?.mongodb === 'healthy'
         };
         console.log('Mapped status:', status);
         return status;

@@ -65,6 +65,12 @@ import { SystemStatus } from '../../models/document.model';
           <span class="text-xs font-medium text-gray-600">Web</span>
         </div>
 
+        <!-- MongoDB -->
+        <div class="flex items-center space-x-2" title="MongoDB - Document Database">
+          <div [ngClass]="getStatusClass(systemStatus?.mongodb)" class="w-2 h-2 rounded-full"></div>
+          <span class="text-xs font-medium text-gray-600">MongoDB</span>
+        </div>
+
         <!-- Dropbox -->
         <div class="flex items-center space-x-2" title="Dropbox - Cloud File Sync">
           <div [ngClass]="getStatusClass(systemStatus?.dropbox)" class="w-2 h-2 rounded-full"></div>
@@ -123,7 +129,8 @@ export class SystemStatusComponent implements OnInit, OnDestroy {
       this.systemStatus.langchain,
       this.systemStatus.langgraph,
       this.systemStatus.internetSearch,
-      this.systemStatus.dropbox
+      this.systemStatus.dropbox,
+      this.systemStatus.mongodb
     ];
     
     const onlineCount = services.filter(status => status).length;

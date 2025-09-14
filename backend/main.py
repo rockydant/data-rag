@@ -425,6 +425,7 @@ async def health_check():
     processing_status = "healthy" if ADVANCED_PROCESSING_AVAILABLE else "unavailable"
     internet_search_status = "healthy" if INTERNET_SEARCH_AVAILABLE else "unavailable"
     dropbox_status = "healthy" if (DROPBOX_AVAILABLE and dropbox_service.initialized) else "unavailable"
+    mongodb_status = "healthy" if (mongodb_service.client is not None) else "unavailable"
     
     return {
         "status": "healthy",
@@ -437,7 +438,8 @@ async def health_check():
             "chat": chat_status,
             "advanced_processing": processing_status,
             "internet_search": internet_search_status,
-            "dropbox": dropbox_status
+            "dropbox": dropbox_status,
+            "mongodb": mongodb_status
         },
         "timestamp": datetime.now(),
         "langchain_enabled": LANGCHAIN_AVAILABLE and langchain_service.initialized,

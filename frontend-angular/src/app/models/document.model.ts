@@ -43,4 +43,5 @@ export interface SystemStatus {
   langgraph: boolean;
   internetSearch: boolean;
   dropbox: boolean;
+  mongodb: boolean;
 }

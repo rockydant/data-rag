@@ -1,0 +1,762 @@
+import { Component, OnInit, OnDestroy } from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { FormsModule } from '@angular/forms';
+import { ApiService } from '../../services/api.service';
+import { ModalComponent } from '../modal/modal.component';
+import { WebSocketService, ProgressUpdate } from '../../services/websocket.service';
+import { FileTreeComponent } from '../file-tree/file-tree.component';
+import { FileNode } from '../file-tree/file-tree-node.component';
+import { Subscription } from 'rxjs';
+
+@Component({
+  selector: 'app-dropbox-unified',
+  standalone: true,
+  imports: [CommonModule, FormsModule, ModalComponent, FileTreeComponent],
+  template: `
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
+      <div class="flex items-center justify-between mb-6">
+        <h2 class="text-lg font-semibold text-gray-900">Dropbox Integration</h2>
+        <div class="flex items-center space-x-2">
+          <div [ngClass]="dropboxStatus?.connected ? 'w-2 h-2 bg-green-500' : 'w-2 h-2 bg-red-500'" class="rounded-full"></div>
+          <span class="text-sm text-gray-600">
+            {{ dropboxStatus?.connected ? 'Connected' : 'Not Connected' }}
+          </span>
+        </div>
+      </div>
+
+      <!-- Configuration Section -->
+      <div class="mb-8">
+        <div class="flex items-center justify-between mb-4">
+          <h3 class="text-md font-medium text-gray-900">Configuration</h3>
+          <div class="flex items-center space-x-2">
+            <div [ngClass]="dropboxConfig?.is_active ? 'w-2 h-2 bg-green-500' : 'w-2 h-2 bg-red-500'" class="rounded-full"></div>
+            <span class="text-xs text-gray-600">
+              {{ dropboxConfig?.is_active ? 'Configured' : 'Not Configured' }}
+            </span>
+          </div>
+        </div>
+
+        <!-- Configuration Form -->
+        <div class="bg-gray-50 rounded-lg p-4 space-y-4">
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <label class="block text-sm font-medium text-gray-700 mb-2">
+                Dropbox App Key
+              </label>
+              <input
+                [(ngModel)]="configForm.app_key"
+                type="text"
+                placeholder="Enter your Dropbox App Key"
+                class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent text-sm"
+                [disabled]="isLoading"
+              />
+            </div>
+
+            <div>
+              <label class="block text-sm font-medium text-gray-700 mb-2">
+                Dropbox App Secret
+              </label>
+              <input
+                [(ngModel)]="configForm.app_secret"
+                type="password"
+                placeholder="Enter your Dropbox App Secret"
+                class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent text-sm"
+                [disabled]="isLoading"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-2">
+              Redirect URI
+            </label>
+            <input
+              [(ngModel)]="configForm.redirect_uri"
+              type="text"
+              placeholder="http://localhost:8081/api/dropbox/callback"
+              class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent text-sm"
+              [disabled]="isLoading"
+            />
+          </div>
+
+          <div class="flex items-center space-x-3">
+            <button
+              (click)="saveConfig()"
+              [disabled]="!configForm.app_key || !configForm.app_secret || isLoading"
+              class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-50 disabled:cursor-not-allowed text-sm"
+            >
+              {{ isLoading ? 'Saving...' : 'Save Configuration' }}
+            </button>
+            
+            <button
+              (click)="loadConfig()"
+              [disabled]="isLoading"
+              class="px-4 py-2 bg-gray-600 text-white rounded-lg hover:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-gray-500 disabled:opacity-50 text-sm"
+            >
+              Load Current
+            </button>
+            
+            <button
+              (click)="deleteConfig()"
+              [disabled]="isLoading"
+              class="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-red-500 disabled:opacity-50 text-sm"
+            >
+              Delete Config
+            </button>
+          </div>
+        </div>
+
+        <!-- Current Configuration Info -->
+        <div *ngIf="dropboxConfig?.is_active" class="mt-4 p-4 bg-green-50 border border-green-200 rounded-lg">
+          <div class="flex items-center space-x-3 mb-3">
+            <div class="w-8 h-8 bg-green-100 rounded-lg flex items-center justify-center">
+              <svg class="w-4 h-4 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
+              </svg>
+            </div>
+            <h3 class="text-sm font-medium text-green-800">Configuration Active</h3>
+          </div>
+          <div class="text-sm text-green-700 space-y-1">
+            <p><strong>App Key:</strong> {{ dropboxConfig.app_key }}</p>
+            <p *ngIf="dropboxConfig.account_name"><strong>Connected Account:</strong> {{ dropboxConfig.account_name }}</p>
+            <p *ngIf="dropboxConfig.account_email"><strong>Email:</strong> {{ dropboxConfig.account_email }}</p>
+            <p *ngIf="dropboxConfig.updated_at"><strong>Last Updated:</strong> {{ dropboxConfig.updated_at | date:'medium' }}</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Connection Section -->
+      <div *ngIf="!dropboxStatus?.connected" class="mb-6 p-4 bg-yellow-50 border border-yellow-200 rounded-lg">
+        <div class="flex items-center space-x-3">
+          <div class="w-8 h-8 bg-yellow-100 rounded-lg flex items-center justify-center">
+            <svg class="w-4 h-4 text-yellow-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L3.732 16.5c-.77.833.192 2.5 1.732 2.5z"></path>
+            </svg>
+          </div>
+          <div>
+            <h3 class="text-sm font-medium text-yellow-800">Dropbox Not Connected</h3>
+            <p class="text-sm text-yellow-700">Connect your Dropbox account to automatically sync and index files.</p>
+          </div>
+        </div>
+        <div class="mt-4">
+          <button
+            (click)="connectDropbox()"
+            [disabled]="isConnecting"
+            class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            {{ isConnecting ? 'Connecting...' : 'Connect Dropbox' }}
+          </button>
+        </div>
+      </div>
+
+      <!-- Connected State - Operations -->
+      <div *ngIf="dropboxStatus?.connected" class="space-y-6">
+        <!-- Quick Actions -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <button
+            (click)="listFiles()"
+            [disabled]="isLoadingFiles"
+            class="p-4 bg-gray-50 hover:bg-gray-100 rounded-lg border border-gray-200 transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            <div class="flex items-center space-x-3">
+              <div class="w-8 h-8 bg-blue-100 rounded-lg flex items-center justify-center">
+                <svg *ngIf="!isLoadingFiles" class="w-4 h-4 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2H5a2 2 0 00-2-2z"></path>
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 5a2 2 0 012-2h4a2 2 0 012 2v2H8V5z"></path>
+                </svg>
+                <svg *ngIf="isLoadingFiles" class="w-4 h-4 text-blue-600 animate-spin" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path>
+                </svg>
+              </div>
+              <div class="text-left">
+                <h3 class="text-sm font-medium text-gray-900">{{ isLoadingFiles ? 'Loading Files...' : 'Browse Files' }}</h3>
+                <p class="text-xs text-gray-500">{{ isLoadingFiles ? 'Fetching files from Dropbox...' : 'View files in your Dropbox' }}</p>
+              </div>
+            </div>
+          </button>
+
+          <button
+            (click)="scanAndIndex()"
+            [disabled]="isLoading || isLoadingFiles"
+            class="p-4 bg-gray-50 hover:bg-gray-100 rounded-lg border border-gray-200 transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            <div class="flex items-center space-x-3">
+              <div class="w-8 h-8 bg-green-100 rounded-lg flex items-center justify-center">
+                <svg *ngIf="!isLoading" class="w-4 h-4 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"></path>
+                </svg>
+                <svg *ngIf="isLoading" class="w-4 h-4 text-green-600 animate-spin" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path>
+                </svg>
+              </div>
+              <div class="text-left">
+                <h3 class="text-sm font-medium text-gray-900">{{ isLoading ? 'Scanning...' : 'Index Files' }}</h3>
+                <p class="text-xs text-gray-500">{{ isLoading ? 'Scanning files for indexing...' : 'Scan and index for search' }}</p>
+              </div>
+            </div>
+          </button>
+        </div>
+
+        <!-- Indexing Configuration -->
+        <div class="bg-gray-50 rounded-lg p-4">
+          <h3 class="text-sm font-medium text-gray-900 mb-3">Indexing Configuration</h3>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <label class="block text-sm text-gray-600 mb-1">Folder Path</label>
+              <input
+                [(ngModel)]="folderPath"
+                type="text"
+                placeholder="/ (root folder)"
+                class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+              />
+            </div>
+            <div>
+              <label class="block text-sm text-gray-600 mb-1">Max Files</label>
+              <input
+                [(ngModel)]="maxFiles"
+                type="number"
+                min="1"
+                max="1000"
+                class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+              />
+            </div>
+          </div>
+        </div>
+
+        <!-- File Tree View -->
+        <div *ngIf="showFileTree && files.length > 0 && !isLoadingFiles" class="space-y-4">
+          <div class="flex items-center justify-between">
+            <div>
+              <h3 class="text-sm font-medium text-gray-900">File Structure</h3>
+              <p class="text-xs text-gray-500">{{ filteredFiles.length }} supported files for indexing</p>
+            </div>
+            <button
+              (click)="indexAllFiles()"
+              [disabled]="isIndexing || filteredFiles.length === 0"
+              class="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-green-500 disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              {{ isIndexing ? 'Indexing...' : 'Index Supported Files' }}
+            </button>
+          </div>
+          
+          <!-- File Tree Component -->
+          <app-file-tree
+            [files]="files"
+            [supportedFileTypes]="supportedFileTypes"
+            (fileSelected)="onFileSelected($event)"
+            (folderSelected)="onFolderSelected($event)"
+          ></app-file-tree>
+        </div>
+
+        <!-- Indexing Progress -->
+        <div *ngIf="isIndexing" class="bg-blue-50 border border-blue-200 rounded-lg p-4">
+          <div class="flex items-center space-x-3 mb-4">
+            <div class="w-8 h-8 bg-blue-100 rounded-lg flex items-center justify-center">
+              <svg class="w-4 h-4 text-blue-600 animate-spin" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path>
+              </svg>
+            </div>
+            <div class="flex-1">
+              <h3 class="text-sm font-medium text-blue-800">Real-time Batch Processing</h3>
+              <p class="text-xs text-blue-700">{{ indexingStatus }}</p>
+              <p *ngIf="currentFile" class="text-xs text-blue-600 mt-1">
+                📄 {{ currentFile }} - {{ currentFileStatus }}
+              </p>
+            </div>
+            <div class="text-sm font-medium text-blue-800">
+              {{ indexedFilesCount }} / {{ totalFilesToIndex }}
+            </div>
+          </div>
+          
+          <!-- Overall Progress Bar -->
+          <div class="mb-3">
+            <div class="flex justify-between text-xs text-blue-700 mb-1">
+              <span>Overall Progress</span>
+              <span>{{ indexingProgress | number:'1.0-0' }}%</span>
+            </div>
+            <div class="w-full bg-blue-200 rounded-full h-2">
+              <div 
+                class="bg-blue-600 h-2 rounded-full transition-all duration-300 ease-out"
+                [style.width.%]="indexingProgress">
+              </div>
+            </div>
+          </div>
+          
+          <!-- Batch Progress -->
+          <div *ngIf="isBatchProcessing" class="mb-3">
+            <div class="flex justify-between text-xs text-blue-700 mb-1">
+              <span>Batch {{ currentBatch }} / {{ totalBatches }}</span>
+              <span>{{ batchProgress | number:'1.0-0' }}%</span>
+            </div>
+            <div class="w-full bg-blue-100 rounded-full h-1.5">
+              <div 
+                class="bg-blue-500 h-1.5 rounded-full transition-all duration-200 ease-out"
+                [style.width.%]="batchProgress">
+              </div>
+            </div>
+          </div>
+          
+          <!-- File Type Info -->
+          <div class="text-xs text-blue-600 bg-blue-100 rounded px-2 py-1 inline-block">
+            📄 Processing: PDF, DOCX, TXT, MD, HTML, CSV, JSON, XML files only
+          </div>
+        </div>
+
+        <!-- Indexing Results -->
+        <div *ngIf="indexingResults" class="bg-green-50 border border-green-200 rounded-lg p-4">
+          <div class="flex items-center space-x-3 mb-3">
+            <div class="w-8 h-8 bg-green-100 rounded-lg flex items-center justify-center">
+              <svg class="w-4 h-4 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
+              </svg>
+            </div>
+            <h3 class="text-sm font-medium text-green-800">Indexing Complete</h3>
+          </div>
+          <div class="text-sm text-green-700">
+            <p>Successfully indexed {{ indexingResults.indexed_files }} of {{ indexingResults.total_files }} files</p>
+            <p *ngIf="indexingResults.errors?.length > 0" class="mt-2">
+              {{ indexingResults.errors.length }} errors occurred during indexing
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Setup Instructions -->
+      <div class="mt-6 p-4 bg-blue-50 border border-blue-200 rounded-lg">
+        <h3 class="text-sm font-medium text-blue-800 mb-2">Setup Instructions</h3>
+        <div class="text-sm text-blue-700 space-y-2">
+          <p>1. Go to <a href="https://www.dropbox.com/developers/apps" target="_blank" class="underline">Dropbox App Console</a></p>
+          <p>2. Create a new app with "Scoped access" and "Full Dropbox" permissions</p>
+          <p>3. Copy your App Key and App Secret to the configuration fields above</p>
+          <p>4. Set the Redirect URI in your Dropbox app settings to: <code class="bg-blue-100 px-1 rounded">http://localhost:8081/api/dropbox/callback</code></p>
+          <p>5. Save the configuration and then use the "Connect Dropbox" button to authorize</p>
+        </div>
+      </div>
+
+      <!-- Error Display -->
+      <div *ngIf="error" class="mt-4 p-4 bg-red-50 border border-red-200 rounded-lg">
+        <div class="flex items-center space-x-3">
+          <div class="w-8 h-8 bg-red-100 rounded-lg flex items-center justify-center">
+            <svg class="w-4 h-4 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+            </svg>
+          </div>
+          <div class="flex-1">
+            <h3 class="text-sm font-medium text-red-800">Error</h3>
+            <p class="text-sm text-red-700">{{ error }}</p>
+          </div>
+          <div *ngIf="error.includes('expired') || error.includes('invalid')" class="ml-4">
+            <button
+              (click)="connectDropbox()"
+              class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm"
+            >
+              Reconnect Dropbox
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Success Message -->
+      <div *ngIf="successMessage" class="mt-4 p-4 bg-green-50 border border-green-200 rounded-lg">
+        <div class="flex items-center space-x-3">
+          <div class="w-8 h-8 bg-green-100 rounded-lg flex items-center justify-center">
+            <svg class="w-4 h-4 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
+            </svg>
+          </div>
+          <div>
+            <h3 class="text-sm font-medium text-green-800">Success</h3>
+            <p class="text-sm text-green-700">{{ successMessage }}</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal for Dropbox Authorization -->
+    <app-modal
+      [isVisible]="showAuthModal"
+      title="Dropbox Authorization Required"
+      message="Please complete the Dropbox authorization in the new window, then refresh this page."
+      confirmText="OK"
+      [showCancel]="false"
+      (confirm)="onModalConfirm()"
+      (close)="onModalClose()">
+    </app-modal>
+
+    <!-- Modal for File Indexing -->
+    <app-modal
+      [isVisible]="showIndexModal"
+      title="File Indexing"
+      [message]="'Indexing ' + (selectedFileForModal?.name || 'file') + '... (Feature coming soon)'"
+      confirmText="OK"
+      [showCancel]="false"
+      (confirm)="onIndexModalConfirm()"
+      (close)="onIndexModalClose()">
+    </app-modal>
+  `,
+  styles: []
+})
+export class DropboxUnifiedComponent implements OnInit, OnDestroy {
+  // Configuration properties
+  dropboxConfig: any = null;
+  configForm = {
+    app_key: '',
+    app_secret: '',
+    redirect_uri: 'http://localhost:8081/api/dropbox/callback'
+  };
+  
+  // Status properties
+  dropboxStatus: any = null;
+  isLoading = false;
+  error = '';
+  successMessage = '';
+  
+  // File operations properties
+  files: FileNode[] = [];
+  filteredFiles: FileNode[] = [];
+  showFileTree = false;
+  isLoadingFiles = false;
+  isIndexing = false;
+  isConnecting = false;
+  
+  // Indexing configuration
+  folderPath = '/';
+  maxFiles = 100;
+  
+  // Progress tracking
+  indexingProgress = 0;
+  indexingStatus = '';
+  currentFile = '';
+  currentFileStatus = '';
+  indexedFilesCount = 0;
+  totalFilesToIndex = 0;
+  isBatchProcessing = false;
+  currentBatch = 0;
+  totalBatches = 0;
+  batchProgress = 0;
+  indexingResults: any = null;
+  
+  // WebSocket
+  isWebSocketConnected = false;
+  private websocketSubscription: Subscription | null = null;
+  
+  // Modals
+  showAuthModal = false;
+  showIndexModal = false;
+  selectedFileForModal: FileNode | null = null;
+  
+  // File types
+  supportedFileTypes = ['.pdf', '.txt', '.md', '.docx', '.html', '.csv', '.json', '.xml'];
+
+  constructor(
+    private apiService: ApiService,
+    private websocketService: WebSocketService
+  ) {}
+
+  ngOnInit() {
+    this.loadConfig();
+    this.loadDropboxStatus();
+    this.setupWebSocket();
+  }
+
+  ngOnDestroy() {
+    if (this.websocketSubscription) {
+      this.websocketSubscription.unsubscribe();
+    }
+  }
+
+  // Configuration methods
+  async loadConfig() {
+    try {
+      const result = await this.apiService.getDropboxConfig().toPromise();
+      if (result.success) {
+        this.dropboxConfig = result.config;
+        this.configForm = {
+          app_key: result.config?.app_key || '',
+          app_secret: result.config?.app_secret || '',
+          redirect_uri: result.config?.redirect_uri || 'http://localhost:8081/api/dropbox/callback'
+        };
+      }
+    } catch (error) {
+      console.error('Error loading Dropbox config:', error);
+    }
+  }
+
+  async saveConfig() {
+    this.isLoading = true;
+    this.error = '';
+    this.successMessage = '';
+
+    try {
+      const result = await this.apiService.saveDropboxConfig(this.configForm).toPromise();
+      if (result.success) {
+        this.successMessage = 'Configuration saved successfully!';
+        await this.loadConfig();
+      } else {
+        this.error = result.message || 'Failed to save configuration';
+      }
+    } catch (error) {
+      this.error = 'Error saving configuration';
+      console.error('Error saving Dropbox config:', error);
+    } finally {
+      this.isLoading = false;
+    }
+  }
+
+  async deleteConfig() {
+    if (!confirm('Are you sure you want to delete the Dropbox configuration?')) {
+      return;
+    }
+
+    this.isLoading = true;
+    this.error = '';
+    this.successMessage = '';
+
+    try {
+      const result = await this.apiService.deleteDropboxConfig().toPromise();
+      if (result.success) {
+        this.successMessage = 'Configuration deleted successfully!';
+        this.dropboxConfig = null;
+        this.configForm = {
+          app_key: '',
+          app_secret: '',
+          redirect_uri: 'http://localhost:8081/api/dropbox/callback'
+        };
+      } else {
+        this.error = result.message || 'Failed to delete configuration';
+      }
+    } catch (error) {
+      this.error = 'Error deleting configuration';
+      console.error('Error deleting Dropbox config:', error);
+    } finally {
+      this.isLoading = false;
+    }
+  }
+
+  // Dropbox status methods
+  async loadDropboxStatus() {
+    try {
+      const result = await this.apiService.getDropboxStatus().toPromise();
+      if (result.success) {
+        this.dropboxStatus = result.status;
+      }
+    } catch (error) {
+      console.error('Error loading Dropbox status:', error);
+    }
+  }
+
+  // Connection methods
+  async connectDropbox() {
+    this.isConnecting = true;
+    this.error = '';
+
+    try {
+      const result = await this.apiService.getDropboxAuthUrl().toPromise();
+      if (result.success && result.auth_url) {
+        this.showAuthModal = true;
+        window.open(result.auth_url, '_blank');
+      } else {
+        this.error = result.message || 'Failed to initiate Dropbox connection';
+      }
+    } catch (error) {
+      this.error = 'Error connecting to Dropbox';
+      console.error('Error connecting to Dropbox:', error);
+    } finally {
+      this.isConnecting = false;
+    }
+  }
+
+  // File operations methods
+  async listFiles() {
+    this.isLoadingFiles = true;
+    this.error = '';
+
+    try {
+      const result = await this.apiService.listDropboxFiles().toPromise();
+      if (result.success) {
+        this.files = this.convertToFileNodes(result.files);
+        this.filteredFiles = this.filterSupportedFiles(this.files);
+        this.showFileTree = true;
+      } else {
+        this.error = result.message || 'Failed to load files';
+      }
+    } catch (error) {
+      this.error = 'Error loading files';
+      console.error('Error loading Dropbox files:', error);
+    } finally {
+      this.isLoadingFiles = false;
+    }
+  }
+
+  async scanAndIndex() {
+    this.isLoading = true;
+    this.error = '';
+    this.indexingProgress = 0;
+    this.indexingStatus = 'Starting scan...';
+
+    try {
+      const result = await this.apiService.scanAndIndexDropboxFiles(this.folderPath, this.maxFiles).toPromise();
+
+      if (result.success) {
+        this.indexingStatus = 'Scan initiated successfully';
+        this.isLoading = false;
+      } else {
+        this.error = result.message || 'Failed to start scan';
+        this.isLoading = false;
+      }
+    } catch (error) {
+      this.error = 'Error starting scan';
+      this.isLoading = false;
+      console.error('Error scanning Dropbox:', error);
+    }
+  }
+
+  async indexAllFiles() {
+    if (this.filteredFiles.length === 0) {
+      this.error = 'No files to index';
+      return;
+    }
+
+    this.isIndexing = true;
+    this.error = '';
+    this.indexingProgress = 0;
+    this.indexedFilesCount = 0;
+    this.totalFilesToIndex = this.filteredFiles.length;
+    this.indexingStatus = 'Starting batch indexing...';
+
+    try {
+      const result = await this.apiService.indexDropboxBatch(
+        this.filteredFiles.map(file => file.path),
+        Math.floor(Math.random() * 10000)
+      ).toPromise();
+
+      if (result.success) {
+        this.indexingStatus = 'Batch indexing initiated successfully';
+      } else {
+        this.error = result.message || 'Failed to start batch indexing';
+        this.isIndexing = false;
+      }
+    } catch (error) {
+      this.error = 'Error starting batch indexing';
+      this.isIndexing = false;
+      console.error('Error indexing Dropbox files:', error);
+    }
+  }
+
+  // WebSocket setup
+  private setupWebSocket() {
+    this.websocketSubscription = this.websocketService.progress$.subscribe({
+      next: (update: ProgressUpdate | null) => {
+        if (update) {
+          this.handleProgressUpdate(update);
+        }
+      },
+      error: (error: any) => {
+        console.error('WebSocket error:', error);
+      }
+    });
+
+    this.isWebSocketConnected = this.websocketService.getConnectionStatus();
+  }
+
+  private handleProgressUpdate(update: ProgressUpdate) {
+    if (update.type === 'progress_update' || update.type === 'batch_progress' || update.type === 'file_progress') {
+      this.indexingProgress = update.overall_progress || 0;
+      this.indexingStatus = update.message || 'Processing...';
+      
+      if (update.processed_items !== undefined) {
+        this.indexedFilesCount = update.processed_items;
+      }
+      
+      if (update.total_items !== undefined) {
+        this.totalFilesToIndex = update.total_items;
+      }
+      
+      if (update.type === 'batch_progress') {
+        this.isBatchProcessing = true;
+        this.currentBatch = update.current_batch || 0;
+        this.totalBatches = update.total_batches || 0;
+        this.batchProgress = update.batch_progress || 0;
+      }
+      
+      if (update.file_name) {
+        this.currentFile = update.file_name;
+        this.currentFileStatus = update.file_status || 'Processing';
+      }
+    } else if (update.type === 'completion') {
+      this.isIndexing = false;
+      this.indexingResults = {
+        indexed_files: this.indexedFilesCount,
+        total_files: this.totalFilesToIndex
+      };
+    }
+  }
+
+  // File tree methods
+  private convertToFileNodes(files: any[]): FileNode[] {
+    return files.map(file => ({
+      id: file.path || file.name,
+      name: file.name,
+      path: file.path,
+      type: file.is_directory ? 'folder' : 'file',
+      size: file.size,
+      modified: file.modified,
+      children: file.children ? this.convertToFileNodes(file.children) : []
+    }));
+  }
+
+  private filterSupportedFiles(files: FileNode[]): FileNode[] {
+    const filtered: FileNode[] = [];
+    
+    for (const file of files) {
+      if (file.type === 'folder') {
+        const filteredChildren = this.filterSupportedFiles(file.children || []);
+        if (filteredChildren.length > 0) {
+          filtered.push({
+            ...file,
+            children: filteredChildren
+          });
+        }
+      } else {
+        const extension = '.' + file.name.split('.').pop()?.toLowerCase();
+        if (this.supportedFileTypes.includes(extension)) {
+          filtered.push(file);
+        }
+      }
+    }
+    
+    return filtered;
+  }
+
+  onFileSelected(file: FileNode) {
+    this.selectedFileForModal = file;
+    this.showIndexModal = true;
+  }
+
+  onFolderSelected(folder: FileNode) {
+    console.log('Folder selected:', folder);
+  }
+
+  // Modal methods
+  onModalConfirm() {
+    this.showAuthModal = false;
+    // Refresh status after authorization
+    setTimeout(() => {
+      this.loadDropboxStatus();
+    }, 1000);
+  }
+
+  onModalClose() {
+    this.showAuthModal = false;
+  }
+
+  onIndexModalConfirm() {
+    this.showIndexModal = false;
+    this.selectedFileForModal = null;
+  }
+
+  onIndexModalClose() {
+    this.showIndexModal = false;
+    this.selectedFileForModal = null;
+  }
+}
