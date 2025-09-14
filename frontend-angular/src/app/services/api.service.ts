@@ -201,20 +201,6 @@ export class ApiService {
     );
   }
 
-  getSharedFolders(): Observable<any> {
-    return this.http.get(`${this.baseUrl}/api/dropbox/shared-folders`).pipe(
-      catchError(this.handleError)
-    );
-  }
-
-  listSharedFolderFiles(sharedFolderId: string, path: string = '/'): Observable<any> {
-    return this.http.post(`${this.baseUrl}/api/dropbox/shared-folder-files`, {
-      shared_folder_id: sharedFolderId,
-      path: path
-    }).pipe(
-      catchError(this.handleError)
-    );
-  }
 
   // Document indexing visibility methods
   getIndexedDocuments(source?: string, fileType?: string, limit: number = 100, offset: number = 0): Observable<any> {
