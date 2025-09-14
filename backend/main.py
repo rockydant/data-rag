@@ -1086,6 +1086,53 @@ async def get_mongodb_collections():
     except Exception as e:
         return {"error": f"Error getting MongoDB collections: {str(e)}"}
 
+@app.get("/api/mongodb/databases")
+async def list_mongodb_databases():
+    """List all available MongoDB databases"""
+    try:
+        if not mongodb_service.client:
+            return {"error": "Not connected to MongoDB"}
+        
+        databases = await mongodb_service.list_databases()
+        return {
+            "success": True,
+            "databases": databases,
+            "current_database": mongodb_service.database_name
+        }
+        
+    except Exception as e:
+        return {"error": f"Error listing databases: {str(e)}"}
+
+@app.post("/api/mongodb/switch-database")
+async def switch_mongodb_database(request: Dict[str, Any]):
+    """Switch to a different MongoDB database"""
+    try:
+        database_name = request.get("database_name")
+        if not database_name:
+            return {"error": "Database name is required"}
+        
+        if not mongodb_service.client:
+            return {"error": "Not connected to MongoDB"}
+        
+        result = await mongodb_service.switch_database(database_name)
+        
+        if result.get("success"):
+            # Update the stored configuration
+            config_result = await get_mongodb_config()
+            if config_result.get("success"):
+                config = config_result["config"]
+                config["database_name"] = database_name
+                config["collections_count"] = result.get("collections_count", 0)
+                config["updated_at"] = datetime.now().isoformat()
+                
+                # Save updated configuration
+                config_db.save_mongodb_config(config)
+        
+        return result
+        
+    except Exception as e:
+        return {"error": f"Error switching database: {str(e)}"}
+
 @app.get("/api/mongodb/collections/{collection_name}/sample")
 async def get_mongodb_sample_documents(collection_name: str, limit: int = 5):
     """Get sample documents from a MongoDB collection"""

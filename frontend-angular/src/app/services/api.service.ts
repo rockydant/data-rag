@@ -329,4 +329,18 @@ export class ApiService {
       catchError(this.handleError)
     );
   }
+
+  getMongoDBDatabases(): Observable<any> {
+    return this.http.get<any>(`${this.baseUrl}/api/mongodb/databases`).pipe(
+      catchError(this.handleError)
+    );
+  }
+
+  switchMongoDBDatabase(databaseName: string): Observable<any> {
+    return this.http.post<any>(`${this.baseUrl}/api/mongodb/switch-database`, {
+      database_name: databaseName
+    }).pipe(
+      catchError(this.handleError)
+    );
+  }
 }

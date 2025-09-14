@@ -130,6 +130,90 @@ class MongoDBService:
             self.connection_string = None
             self.database_name = None
     
+    async def list_databases(self) -> List[Dict[str, Any]]:
+        """List all available databases"""
+        if not self.client:
+            return []
+        
+        try:
+            # List all database names
+            db_names = self.client.list_database_names()
+            
+            databases = []
+            for db_name in db_names:
+                # Skip system databases
+                if db_name in ['admin', 'local', 'config']:
+                    continue
+                
+                try:
+                    db = self.client[db_name]
+                    collections = db.list_collection_names()
+                    
+                    # Get database stats
+                    try:
+                        stats = db.command("dbStats")
+                        size_bytes = stats.get("dataSize", 0)
+                        doc_count = stats.get("objects", 0)
+                    except:
+                        size_bytes = 0
+                        doc_count = 0
+                    
+                    databases.append({
+                        "name": db_name,
+                        "collections_count": len(collections),
+                        "document_count": doc_count,
+                        "size_bytes": size_bytes,
+                        "size_mb": round(size_bytes / (1024 * 1024), 2),
+                        "is_current": db_name == self.database_name
+                    })
+                except Exception as e:
+                    logger.warning(f"Could not get stats for database {db_name}: {e}")
+                    databases.append({
+                        "name": db_name,
+                        "collections_count": 0,
+                        "document_count": 0,
+                        "size_bytes": 0,
+                        "size_mb": 0,
+                        "is_current": db_name == self.database_name
+                    })
+            
+            return databases
+            
+        except Exception as e:
+            logger.error(f"Error listing databases: {e}")
+            return []
+    
+    async def switch_database(self, database_name: str) -> Dict[str, Any]:
+        """Switch to a different database"""
+        if not self.client:
+            return {"success": False, "error": "Not connected to MongoDB"}
+        
+        try:
+            # Check if database exists
+            db_names = self.client.list_database_names()
+            if database_name not in db_names:
+                return {"success": False, "error": f"Database '{database_name}' not found"}
+            
+            # Switch to the new database
+            old_database_name = self.database_name
+            self.database_name = database_name
+            
+            # Test the new database
+            db = self.client[database_name]
+            collections = await self._get_collections_async(db)
+            
+            return {
+                "success": True,
+                "message": f"Switched from '{old_database_name}' to '{database_name}'",
+                "database_name": database_name,
+                "collections_count": len(collections),
+                "previous_database": old_database_name
+            }
+            
+        except Exception as e:
+            logger.error(f"Error switching database: {e}")
+            return {"success": False, "error": str(e)}
+    
     async def get_collections(self) -> List[Dict[str, Any]]:
         """Get list of collections with metadata"""
         if not self.client:

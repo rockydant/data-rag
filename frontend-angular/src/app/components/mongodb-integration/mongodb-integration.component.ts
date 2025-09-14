@@ -18,6 +18,15 @@ interface MongoDBCollection {
   size_mb: number;
 }
 
+interface MongoDBDatabase {
+  name: string;
+  collections_count: number;
+  document_count: number;
+  size_bytes: number;
+  size_mb: number;
+  is_current: boolean;
+}
+
 @Component({
   selector: 'app-mongodb-integration',
   standalone: true,
@@ -28,6 +37,7 @@ interface MongoDBCollection {
 export class MongoDBIntegrationComponent implements OnInit {
   config: MongoDBConfig | null = null;
   collections: MongoDBCollection[] = [];
+  databases: MongoDBDatabase[] = [];
   isLoading = false;
   error = '';
   success = '';
@@ -35,6 +45,10 @@ export class MongoDBIntegrationComponent implements OnInit {
   // Configuration form
   connectionString = '';
   isConfiguring = false;
+  
+  // Database switching
+  isSwitchingDatabase = false;
+  selectedDatabase = '';
   
   // Collections
   selectedCollection = '';
@@ -63,7 +77,9 @@ export class MongoDBIntegrationComponent implements OnInit {
       if (result.success) {
         this.config = result.config;
         this.connectionString = result.config.connection_string;
+        this.selectedDatabase = result.config.database_name;
         await this.loadCollections();
+        await this.loadDatabases();
       } else {
         this.config = null;
       }
@@ -154,6 +170,49 @@ export class MongoDBIntegrationComponent implements OnInit {
       this.error = 'Failed to load MongoDB collections';
     } finally {
       this.isLoading = false;
+    }
+  }
+
+  async loadDatabases() {
+    if (!this.config) return;
+
+    try {
+      const result = await this.apiService.getMongoDBDatabases().toPromise();
+      
+      if (result.success) {
+        this.databases = result.databases;
+      }
+    } catch (error) {
+      console.error('Error loading databases:', error);
+      // Don't show error for database loading as it's not critical
+    }
+  }
+
+  async switchDatabase() {
+    if (!this.selectedDatabase) {
+      this.error = 'Please select a database to switch to';
+      return;
+    }
+
+    this.isSwitchingDatabase = true;
+    this.error = '';
+    this.success = '';
+
+    try {
+      const result = await this.apiService.switchMongoDBDatabase(this.selectedDatabase).toPromise();
+      
+      if (result.success) {
+        this.success = result.message;
+        // Reload configuration and collections
+        await this.loadConfig();
+      } else {
+        this.error = result.error || 'Failed to switch database';
+      }
+    } catch (error) {
+      console.error('Error switching database:', error);
+      this.error = 'Failed to switch database';
+    } finally {
+      this.isSwitchingDatabase = false;
     }
   }
 
