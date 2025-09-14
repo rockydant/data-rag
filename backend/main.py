@@ -1200,7 +1200,33 @@ async def index_mongodb_collection(request: Dict[str, Any]):
                             id=doc_data["id"],
                             body=doc_data
                         )
-                        indexed_count += 1
+                        
+                        # Also add to LangChain vector store for semantic search
+                        try:
+                            from langchain_service import langchain_service
+                            from langchain.schema import Document
+                            
+                            # Create a temporary file with the document content
+                            import tempfile
+                            with tempfile.NamedTemporaryFile(mode='w', suffix='.txt', delete=False) as temp_file:
+                                temp_file.write(doc_data["content"])
+                                temp_file_path = temp_file.name
+                            
+                            # Add to LangChain vector store
+                            if langchain_service.add_document_to_vectorstore(
+                                temp_file_path, 
+                                doc_data["id"], 
+                                doc_data["title"]
+                            ):
+                                indexed_count += 1
+                            
+                            # Clean up temporary file
+                            import os
+                            os.unlink(temp_file_path)
+                            
+                        except Exception as e:
+                            logger.error(f"Error adding to LangChain vector store: {e}")
+                            indexed_count += 1  # Still count as indexed in Elasticsearch
                         
                 except Exception as e:
                     logger.error(f"Error indexing document: {e}")
