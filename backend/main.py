@@ -13,8 +13,12 @@ import httpx
 import time
 import json
 import hashlib
+import logging
 from elasticsearch import Elasticsearch
 from elasticsearch.exceptions import NotFoundError
+
+# Set up logging
+logger = logging.getLogger(__name__)
 
 # Import storage module
 from storage import uploaded_documents

@@ -177,10 +177,14 @@ export class MongoDBIntegrationComponent implements OnInit {
     if (!this.config) return;
 
     try {
+      console.log('Loading databases...');
       const result = await this.apiService.getMongoDBDatabases().toPromise();
       
       if (result.success) {
         this.databases = result.databases;
+        console.log('Loaded databases:', this.databases.length);
+      } else {
+        console.error('Failed to load databases:', result);
       }
     } catch (error) {
       console.error('Error loading databases:', error);
