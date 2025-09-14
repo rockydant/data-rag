@@ -198,9 +198,7 @@ interface IndexedDocumentsResponse {
               <div class="flex-1">
                 <div class="flex items-center space-x-3 mb-2">
                   <div class="w-8 h-8 bg-blue-100 rounded-lg flex items-center justify-center">
-                    <svg class="w-4 h-4 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
-                    </svg>
+                    <span class="text-lg">{{ getFileTypeIcon(doc.file_type) }}</span>
                   </div>
                   <div>
                     <h3 class="font-medium text-gray-900">{{ doc.title }}</h3>
@@ -419,5 +417,61 @@ export class IndexedDocumentsComponent implements OnInit, OnDestroy {
     const sizes = ['Bytes', 'KB', 'MB', 'GB'];
     const i = Math.floor(Math.log(bytes) / Math.log(k));
     return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+  }
+
+  getFileTypeIcon(fileType: string): string {
+    const iconMap: { [key: string]: string } = {
+      // Text files
+      'txt': '📄',
+      'md': '📝',
+      'rtf': '📄',
+      
+      // Documents
+      'pdf': '📄',
+      'docx': '📝',
+      'doc': '📝',
+      
+      // Data files
+      'csv': '📊',
+      'xlsx': '📊',
+      'xls': '📊',
+      
+      // Images
+      'png': '🖼️',
+      'jpg': '🖼️',
+      'jpeg': '🖼️',
+      'gif': '🖼️',
+      'bmp': '🖼️',
+      'tiff': '🖼️',
+      'webp': '🖼️',
+      
+      // Code files
+      'py': '🐍',
+      'js': '📜',
+      'ts': '📜',
+      'html': '🌐',
+      'css': '🎨',
+      'json': '📋',
+      'xml': '📋',
+      'yaml': '📋',
+      'yml': '📋',
+      'sql': '🗄️',
+      'sh': '⚡',
+      'bash': '⚡',
+      'cpp': '⚙️',
+      'c': '⚙️',
+      'java': '☕',
+      'php': '🐘',
+      'rb': '💎',
+      'go': '🐹',
+      'rs': '🦀',
+      'swift': '🦉',
+      'kt': '🟣',
+      'scala': '🔴',
+      'r': '📊',
+      'matlab': '🧮',
+      'm': '🧮'
+    };
+    return iconMap[fileType?.toLowerCase()] || '📄';
   }
 }

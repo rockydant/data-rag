@@ -14,6 +14,7 @@ import docx
 import openpyxl
 from io import BytesIO
 from config_database import config_db
+from file_processor import file_processor
 
 # Import Elasticsearch client
 try:
@@ -400,22 +401,7 @@ class DropboxService:
 
     def _get_file_type(self, filename: str) -> str:
         """Determine file type from filename"""
-        ext = Path(filename).suffix.lower()
-        type_mapping = {
-            '.pdf': 'pdf',
-            '.docx': 'docx',
-            '.doc': 'doc',
-            '.xlsx': 'xlsx',
-            '.xls': 'xls',
-            '.txt': 'txt',
-            '.md': 'md',
-            '.csv': 'csv',
-            '.json': 'json',
-            '.xml': 'xml',
-            '.html': 'html',
-            '.htm': 'html'
-        }
-        return type_mapping.get(ext, 'unknown')
+        return file_processor.get_file_type(filename)
 
     async def scan_and_index_files(self, path: str = "", max_files: int = 100) -> Dict[str, Any]:
         """Scan Dropbox files and prepare them for indexing"""
@@ -511,7 +497,12 @@ class DropboxService:
             
             # Filter files by supported types
             all_files = scan_result.get("files", [])
-            filtered_files = [f for f in all_files if f.get("file_type", "").lower() in file_types]
+            if file_types:
+                filtered_files = [f for f in all_files if f.get("file_type", "").lower() in file_types]
+            else:
+                # Use all supported file types from the file processor
+                supported_types = file_processor.get_supported_types()
+                filtered_files = [f for f in all_files if file_processor.is_supported(f.get("name", ""))]
             
             # Process in batches
             total_batches = (len(filtered_files) + batch_size - 1) // batch_size
@@ -577,7 +568,12 @@ class DropboxService:
             
             # Filter files by supported types
             all_files = scan_result.get("files", [])
-            filtered_files = [f for f in all_files if f.get("file_type", "").lower() in file_types]
+            if file_types:
+                filtered_files = [f for f in all_files if f.get("file_type", "").lower() in file_types]
+            else:
+                # Use all supported file types from the file processor
+                supported_types = file_processor.get_supported_types()
+                filtered_files = [f for f in all_files if file_processor.is_supported(f.get("name", ""))]
             
             if progress_tracker:
                 await progress_tracker.update_overall_progress(0, len(filtered_files), 
@@ -832,21 +828,46 @@ class DropboxService:
             if not file_content:
                 return None
             
-            # Extract text content
-            text_content = await self.extract_text_content(file_content, file_path)
+            file_name = os.path.basename(file_path)
+            
+            # Use the new file processor
+            if not file_processor.is_supported(file_name):
+                print(f"Unsupported file type: {file_name}")
+                return None
+            
+            # Process file with the enhanced processor
+            process_result = file_processor.process_file(file_name, file_content)
+            
+            if not process_result.get("success", False):
+                print(f"Failed to process {file_name}: {process_result.get('error', 'Unknown error')}")
+                return None
+            
+            text_content = process_result.get("text", "")
             
             # Create file data structure
             file_data = {
                 "id": hashlib.md5(file_path.encode()).hexdigest(),
-                "name": os.path.basename(file_path),
+                "name": file_name,
                 "path": file_path,
                 "content": text_content,
-                "file_type": os.path.splitext(file_path)[1][1:].lower(),
+                "file_type": file_processor.get_file_type(file_name),
                 "size": len(file_content),
                 "modified": datetime.now().isoformat(),
                 "content_hash": hashlib.md5(file_content).hexdigest(),
                 "word_count": len(text_content.split()) if text_content else 0,
-                "indexed_at": datetime.now().isoformat()
+                "indexed_at": datetime.now().isoformat(),
+                "processing_metadata": {
+                    "processor": "enhanced_file_processor",
+                    "language": process_result.get("language"),
+                    "encoding": process_result.get("encoding"),
+                    "confidence": process_result.get("confidence"),
+                    "page_count": process_result.get("page_count"),
+                    "line_count": process_result.get("line_count"),
+                    "ocr_success": process_result.get("ocr_success"),
+                    "rows": process_result.get("rows"),
+                    "columns": process_result.get("columns"),
+                    "sheets": process_result.get("sheets")
+                }
             }
             
             return file_data

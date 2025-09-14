@@ -345,8 +345,20 @@ export class DropboxIntegrationComponent implements OnInit, OnDestroy {
   isBatchProcessing: boolean = false;
   batchProgress: number = 0;
   
-  // File filtering
-  supportedFileTypes: string[] = ['pdf', 'docx', 'txt', 'md', 'html', 'csv', 'json', 'xml'];
+  // File filtering - expanded to support more file types
+  supportedFileTypes: string[] = [
+    // Text files
+    'txt', 'md', 'rtf',
+    // Documents
+    'pdf', 'docx', 'doc',
+    // Data files
+    'csv', 'xlsx', 'xls',
+    // Images
+    'png', 'jpg', 'jpeg', 'gif', 'bmp', 'tiff', 'webp',
+    // Code files
+    'py', 'js', 'ts', 'html', 'css', 'json', 'xml', 'yaml', 'yml', 'sql', 'sh', 'bash',
+    'cpp', 'c', 'java', 'php', 'rb', 'go', 'rs', 'swift', 'kt', 'scala', 'r', 'matlab', 'm'
+  ];
   filteredFiles: any[] = [];
   
   // Modal state
