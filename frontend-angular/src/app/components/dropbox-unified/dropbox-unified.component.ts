@@ -537,11 +537,12 @@ export class DropboxUnifiedComponent implements OnInit, OnDestroy {
   async loadDropboxStatus() {
     try {
       const result = await this.apiService.getDropboxStatus().toPromise();
-      if (result.success) {
-        this.dropboxStatus = result.status;
-      }
+      // The API returns the status directly, not wrapped in a success object
+      this.dropboxStatus = result;
+      console.log('Dropbox status loaded:', result);
     } catch (error) {
       console.error('Error loading Dropbox status:', error);
+      this.dropboxStatus = null;
     }
   }
 
