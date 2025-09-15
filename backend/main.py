@@ -619,6 +619,154 @@ async def system_cleanup():
         cleanup_results["message"] = f"Cleanup failed: {str(e)}"
         return cleanup_results
 
+@app.post("/api/system/cleanup-search-cache")
+async def cleanup_search_cache():
+    """Clean up search and cache systems (Elasticsearch, Vespa, Redis) for clean testing"""
+    import requests
+    import redis
+    
+    cleanup_results = {
+        "elasticsearch_cleared": False,
+        "vespa_cleared": False,
+        "redis_cleared": False,
+        "langchain_cleared": False,
+        "errors": [],
+        "message": ""
+    }
+    
+    try:
+        logger.info("🧹 Starting search and cache cleanup...")
+        
+        # 1. Clear Elasticsearch indices
+        try:
+            logger.info("🔍 Clearing Elasticsearch indices...")
+            es_url = "http://elasticsearch:9200"
+            
+            # List all indices
+            response = requests.get(f"{es_url}/_cat/indices?format=json", timeout=10)
+            if response.status_code == 200:
+                indices = response.json()
+                cleared_indices = []
+                
+                for index in indices:
+                    index_name = index.get('index', '')
+                    # Skip system indices
+                    if not index_name.startswith('.') and index_name != 'security-auditlog':
+                        try:
+                            delete_response = requests.delete(f"{es_url}/{index_name}", timeout=10)
+                            if delete_response.status_code in [200, 404]:  # 404 means already deleted
+                                cleared_indices.append(index_name)
+                                logger.info(f"✅ Cleared Elasticsearch index: {index_name}")
+                        except Exception as e:
+                            logger.warning(f"Could not clear index {index_name}: {e}")
+                            cleanup_results["errors"].append(f"Elasticsearch index {index_name}: {str(e)}")
+                
+                cleanup_results["elasticsearch_cleared"] = True
+                logger.info(f"✅ Elasticsearch cleanup completed. Cleared {len(cleared_indices)} indices")
+            else:
+                logger.warning(f"Could not list Elasticsearch indices: {response.status_code}")
+                cleanup_results["errors"].append(f"Elasticsearch connection failed: {response.status_code}")
+                
+        except Exception as e:
+            logger.error(f"❌ Elasticsearch cleanup error: {e}")
+            cleanup_results["errors"].append(f"Elasticsearch cleanup error: {str(e)}")
+        
+        # 2. Clear Vespa data
+        try:
+            logger.info("🔍 Clearing Vespa data...")
+            vespa_url = "http://vespa:8080"
+            
+            # Clear all documents in the default application
+            try:
+                # Get all documents and delete them
+                response = requests.get(f"{vespa_url}/search/?query=*&hits=1000", timeout=10)
+                if response.status_code == 200:
+                    data = response.json()
+                    if 'root' in data and 'children' in data['root']:
+                        deleted_count = 0
+                        for child in data['root']['children']:
+                            if 'id' in child:
+                                doc_id = child['id']
+                                delete_response = requests.delete(f"{vespa_url}/document/v1/default/doc/docid/{doc_id}", timeout=10)
+                                if delete_response.status_code in [200, 404]:
+                                    deleted_count += 1
+                        
+                        cleanup_results["vespa_cleared"] = True
+                        logger.info(f"✅ Vespa cleanup completed. Deleted {deleted_count} documents")
+                    else:
+                        cleanup_results["vespa_cleared"] = True
+                        logger.info("✅ Vespa cleanup completed. No documents found")
+                else:
+                    logger.warning(f"Could not query Vespa: {response.status_code}")
+                    cleanup_results["errors"].append(f"Vespa query failed: {response.status_code}")
+                    
+            except Exception as e:
+                logger.warning(f"Vespa cleanup had issues: {e}")
+                cleanup_results["errors"].append(f"Vespa cleanup error: {str(e)}")
+                
+        except Exception as e:
+            logger.error(f"❌ Vespa cleanup error: {e}")
+            cleanup_results["errors"].append(f"Vespa cleanup error: {str(e)}")
+        
+        # 3. Clear Redis cache
+        try:
+            logger.info("🔍 Clearing Redis cache...")
+            redis_client = redis.Redis(host='redis', port=6379, db=0, decode_responses=True)
+            
+            # Flush all databases
+            redis_client.flushall()
+            cleanup_results["redis_cleared"] = True
+            logger.info("✅ Redis cache cleared")
+            
+        except Exception as e:
+            logger.error(f"❌ Redis cleanup error: {e}")
+            cleanup_results["errors"].append(f"Redis cleanup error: {str(e)}")
+        
+        # 4. Clear LangChain vector store (ChromaDB)
+        try:
+            logger.info("🔍 Clearing LangChain vector store...")
+            # Clear the ChromaDB collection
+            if langchain_service and hasattr(langchain_service, 'vector_store'):
+                try:
+                    # Delete the collection
+                    langchain_service.vector_store._collection.delete()
+                    cleanup_results["langchain_cleared"] = True
+                    logger.info("✅ LangChain vector store cleared")
+                except Exception as e:
+                    logger.warning(f"Could not clear LangChain vector store: {e}")
+                    cleanup_results["errors"].append(f"LangChain cleanup error: {str(e)}")
+            else:
+                logger.info("ℹ️ LangChain service not available")
+                
+        except Exception as e:
+            logger.error(f"❌ LangChain cleanup error: {e}")
+            cleanup_results["errors"].append(f"LangChain cleanup error: {str(e)}")
+        
+        # Generate success message
+        cleared_systems = []
+        if cleanup_results["elasticsearch_cleared"]:
+            cleared_systems.append("Elasticsearch")
+        if cleanup_results["vespa_cleared"]:
+            cleared_systems.append("Vespa")
+        if cleanup_results["redis_cleared"]:
+            cleared_systems.append("Redis")
+        if cleanup_results["langchain_cleared"]:
+            cleared_systems.append("LangChain")
+        
+        if cleared_systems:
+            cleanup_results["message"] = f"Search and cache cleanup completed. Cleared: {', '.join(cleared_systems)}"
+        else:
+            cleanup_results["message"] = "Search and cache cleanup completed with some issues. Check errors for details."
+        
+        logger.info(f"🧹 Search and cache cleanup completed: {cleanup_results['message']}")
+        return cleanup_results
+        
+    except Exception as e:
+        logger.error(f"❌ Search and cache cleanup failed: {e}")
+        cleanup_results["errors"].append(f"Search and cache cleanup failed: {str(e)}")
+        cleanup_results["message"] = f"Cleanup failed: {str(e)}"
+        return cleanup_results
+
 @app.websocket("/ws/progress/{session_id}")
 async def websocket_endpoint(websocket: WebSocket, session_id: str):
     """WebSocket endpoint for real-time progress updates"""

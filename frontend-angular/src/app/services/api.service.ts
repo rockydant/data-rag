@@ -78,6 +78,13 @@ export class ApiService {
     );
   }
 
+  // Search and cache cleanup
+  performSearchCacheCleanup(): Observable<any> {
+    return this.http.post(`${this.baseUrl}/api/system/cleanup-search-cache`, {}).pipe(
+      catchError(this.handleError)
+    );
+  }
+
   // Available models
   getModels(): Observable<string[]> {
     return this.http.get<{models: string[]}>(`${this.baseUrl}/api/models`).pipe(
