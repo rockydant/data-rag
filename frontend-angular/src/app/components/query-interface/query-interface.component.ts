@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ApiService } from '../../services/api.service';
 import { QueryRequest, QueryResponse, Document } from '../../models/document.model';
+import { marked } from 'marked';
 
 @Component({
   selector: 'app-query-interface',
@@ -166,7 +167,7 @@ import { QueryRequest, QueryResponse, Document } from '../../models/document.mod
         </div>
         
         <div class="bg-gradient-to-br from-blue-50 to-indigo-50 rounded-2xl p-6 border border-blue-100">
-          <p class="text-gray-800 leading-relaxed whitespace-pre-wrap text-lg">{{ queryResponse.answer }}</p>
+          <div class="text-gray-800 leading-relaxed text-lg prose prose-lg max-w-none" [innerHTML]="renderMarkdown(queryResponse.answer)"></div>
         </div>
 
         <!-- Sources -->
@@ -245,6 +246,18 @@ export class QueryInterfaceComponent implements OnInit {
 
   ngOnInit(): void {
     // Initialize component
+  }
+
+  renderMarkdown(text: string): string {
+    if (!text) return '';
+    
+    try {
+      // Use marked.parse synchronously
+      return marked.parse(text) as string;
+    } catch (error) {
+      console.error('Error parsing markdown:', error);
+      return text; // Fallback to plain text if markdown parsing fails
+    }
   }
 
   onSubmit(): void {
