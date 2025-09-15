@@ -469,37 +469,43 @@ export class DropboxUnifiedComponent implements OnInit, OnDestroy {
   async loadConfig() {
     try {
       const result = await this.apiService.getDropboxConfig().toPromise();
-      if (result.success) {
-        this.dropboxConfig = result.config;
-        this.configForm = {
-          app_key: result.config?.app_key || '',
-          app_secret: result.config?.app_secret || '',
-          redirect_uri: result.config?.redirect_uri || 'http://localhost:8081/api/dropbox/callback'
-        };
-      }
+      // The API returns the config directly, not wrapped in a success object
+      this.dropboxConfig = result;
+      this.configForm = {
+        app_key: result?.app_key || '',
+        app_secret: result?.app_secret || '',
+        redirect_uri: result?.redirect_uri || 'http://localhost:8081/api/dropbox/callback'
+      };
+      console.log('Dropbox config loaded:', result);
     } catch (error) {
       console.error('Error loading Dropbox config:', error);
     }
   }
 
   async saveConfig() {
+    console.log('🔄 Starting saveConfig...', this.configForm);
     this.isLoading = true;
     this.error = '';
     this.successMessage = '';
 
     try {
       const result = await this.apiService.saveDropboxConfig(this.configForm).toPromise();
-      if (result.success) {
+      console.log('📥 Save config API response:', result);
+      
+      if (result.message) {
+        console.log('✅ Success - message found:', result.message);
         this.successMessage = 'Configuration saved successfully!';
         await this.loadConfig();
       } else {
+        console.log('❌ No message in response:', result);
         this.error = result.message || 'Failed to save configuration';
       }
     } catch (error) {
+      console.error('💥 Error saving Dropbox config:', error);
       this.error = 'Error saving configuration';
-      console.error('Error saving Dropbox config:', error);
     } finally {
       this.isLoading = false;
+      console.log('🏁 Save config completed');
     }
   }
 
@@ -514,7 +520,7 @@ export class DropboxUnifiedComponent implements OnInit, OnDestroy {
 
     try {
       const result = await this.apiService.deleteDropboxConfig().toPromise();
-      if (result.success) {
+      if (result.message) {
         this.successMessage = 'Configuration deleted successfully!';
         this.dropboxConfig = null;
         this.configForm = {
@@ -548,44 +554,58 @@ export class DropboxUnifiedComponent implements OnInit, OnDestroy {
 
   // Connection methods
   async connectDropbox() {
+    console.log('🔗 Starting connectDropbox...');
     this.isConnecting = true;
     this.error = '';
 
     try {
       const result = await this.apiService.getDropboxAuthUrl().toPromise();
-      if (result.success && result.auth_url) {
+      console.log('📥 Connect Dropbox API response:', result);
+      
+      if (result.auth_url) {
+        console.log('✅ Auth URL found, opening window:', result.auth_url);
         this.showAuthModal = true;
         window.open(result.auth_url, '_blank');
       } else {
+        console.log('❌ No auth_url in response:', result);
         this.error = result.message || 'Failed to initiate Dropbox connection';
       }
     } catch (error) {
+      console.error('💥 Error connecting to Dropbox:', error);
       this.error = 'Error connecting to Dropbox';
-      console.error('Error connecting to Dropbox:', error);
     } finally {
       this.isConnecting = false;
+      console.log('🏁 Connect Dropbox completed');
     }
   }
 
   // File operations methods
   async listFiles() {
+    console.log('📁 Starting listFiles...');
     this.isLoadingFiles = true;
     this.error = '';
 
     try {
       const result = await this.apiService.listDropboxFiles().toPromise();
-      if (result.success) {
-        this.files = this.convertToFileNodes(result.files);
+      console.log('📥 List files API response:', result);
+      
+      // The API returns files directly, not wrapped in a success object
+      if (result && Array.isArray(result)) {
+        console.log('✅ Files found, converting to file nodes');
+        this.files = this.convertToFileNodes(result);
         this.filteredFiles = this.filterSupportedFiles(this.files);
         this.showFileTree = true;
+        console.log('📊 Converted files:', this.files.length, 'Filtered files:', this.filteredFiles.length);
       } else {
-        this.error = result.message || 'Failed to load files';
+        console.log('❌ No files array in response:', result);
+        this.error = 'No files found';
       }
     } catch (error) {
+      console.error('💥 Error loading Dropbox files:', error);
       this.error = 'Error loading files';
-      console.error('Error loading Dropbox files:', error);
     } finally {
       this.isLoadingFiles = false;
+      console.log('🏁 List files completed');
     }
   }
 

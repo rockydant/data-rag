@@ -62,6 +62,9 @@ export class MongoDBIntegrationComponent implements OnInit {
   sampleDocuments: any[] = [];
   showSampleDocuments = false;
   isLoadingSamples = false;
+  
+  // UI state
+  isCollectionsExpanded = false;
 
   constructor(private apiService: ApiService) {}
 
@@ -326,6 +329,11 @@ export class MongoDBIntegrationComponent implements OnInit {
 
   isCollectionIndexed(collectionName: string): boolean {
     return this.indexedCollections.has(collectionName);
+  }
+
+  toggleCollectionsExpanded(): void {
+    this.isCollectionsExpanded = !this.isCollectionsExpanded;
+    console.log('📁 Collections expanded:', this.isCollectionsExpanded);
   }
 
   async deleteConfig() {
