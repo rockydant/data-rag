@@ -222,13 +222,16 @@ export class MongoDBIntegrationComponent implements OnInit {
         this.indexedCollections.clear();
         
         // Update indexed collections based on actual status
-        for (const [collectionName, status] of Object.entries(result.indexing_status)) {
-          if ((status as any).indexed) {
-            this.indexedCollections.add(collectionName);
+        // Backend returns result.collections array with status field
+        if (result.collections && Array.isArray(result.collections)) {
+          for (const collection of result.collections) {
+            if (collection.status === 'indexed') {
+              this.indexedCollections.add(collection.collection_name);
+            }
           }
         }
         
-        console.log('Loaded indexing status:', result.indexing_status);
+        console.log('Loaded indexing status:', result.collections);
         console.log('Indexed collections:', Array.from(this.indexedCollections));
       } else {
         console.error('Failed to load indexing status:', result);
