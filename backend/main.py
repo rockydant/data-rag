@@ -767,6 +767,28 @@ async def cleanup_search_cache():
         cleanup_results["message"] = f"Cleanup failed: {str(e)}"
         return cleanup_results
 
+# Global progress tracking for polling
+progress_tracker_global = {}
+
+@app.get("/api/progress/{session_id}")
+async def get_progress(session_id: str):
+    """Get current progress for a session"""
+    return progress_tracker_global.get(session_id, {
+        "session_id": session_id,
+        "status": "not_found",
+        "message": "No progress found for this session"
+    })
+
+@app.post("/api/progress/{session_id}")
+async def update_progress(session_id: str, progress_data: dict):
+    """Update progress for a session"""
+    progress_tracker_global[session_id] = {
+        "session_id": session_id,
+        "timestamp": datetime.now().isoformat(),
+        **progress_data
+    }
+    return {"success": True, "message": "Progress updated"}
+
 @app.websocket("/ws/progress/{session_id}")
 async def websocket_endpoint(websocket: WebSocket, session_id: str):
     """WebSocket endpoint for real-time progress updates"""
@@ -1201,19 +1223,111 @@ async def index_dropbox_files_to_elasticsearch(request: dict):
 
 @app.post("/api/dropbox/index-batch")
 async def index_dropbox_batch(request: dict):
-    """Index a specific batch of Dropbox files"""
+    """Index a specific batch of Dropbox files with progress tracking"""
     if not DROPBOX_AVAILABLE:
         return {"error": "Dropbox service not available"}
     
     try:
         file_paths = request.get("file_paths", [])
         batch_id = request.get("batch_id", 0)
+        session_id = request.get("session_id", f"batch_{batch_id}")
         
-        result = await dropbox_service.index_batch_files(file_paths, batch_id)
-        return result
+        # Initialize progress tracking
+        progress_tracker_global[session_id] = {
+            "session_id": session_id,
+            "status": "starting",
+            "message": "Starting batch indexing...",
+            "overall_progress": 0,
+            "processed_items": 0,
+            "total_items": len(file_paths),
+            "timestamp": datetime.now().isoformat()
+        }
+        
+        # Start indexing in background
+        import asyncio
+        asyncio.create_task(index_batch_with_progress(file_paths, batch_id, session_id))
+        
+        return {
+            "message": f"Batch {batch_id} started with {len(file_paths)} files",
+            "session_id": session_id,
+            "status": "started"
+        }
         
     except Exception as e:
-        return {"error": f"Error indexing batch: {str(e)}"}
+        return {"error": f"Error starting batch indexing: {str(e)}"}
+
+async def index_batch_with_progress(file_paths: list, batch_id: int, session_id: str):
+    """Index batch files with progress updates"""
+    try:
+        total_files = len(file_paths)
+        indexed_count = 0
+        errors = []
+        
+        # Update progress - starting
+        progress_tracker_global[session_id] = {
+            "session_id": session_id,
+            "status": "processing",
+            "message": f"Processing {total_files} files...",
+            "overall_progress": 0,
+            "processed_items": 0,
+            "total_items": total_files,
+            "timestamp": datetime.now().isoformat()
+        }
+        
+        # Process files one by one
+        for i, file_path in enumerate(file_paths):
+            try:
+                # Update progress
+                progress = (i / total_files) * 100
+                progress_tracker_global[session_id] = {
+                    "session_id": session_id,
+                    "status": "processing",
+                    "message": f"Processing file {i+1}/{total_files}: {file_path.split('/')[-1]}",
+                    "overall_progress": progress,
+                    "processed_items": i,
+                    "total_items": total_files,
+                    "current_file": file_path.split('/')[-1],
+                    "timestamp": datetime.now().isoformat()
+                }
+                
+                # Process single file
+                result = await dropbox_service._process_single_file_by_path(file_path)
+                if result:
+                    indexed_count += 1
+                else:
+                    errors.append(f"Failed to process {file_path}")
+                
+                # Small delay to allow progress updates
+                await asyncio.sleep(0.1)
+                
+            except Exception as e:
+                errors.append(f"Error processing {file_path}: {str(e)}")
+        
+        # Update final progress
+        progress_tracker_global[session_id] = {
+            "session_id": session_id,
+            "status": "completed",
+            "message": f"Batch {batch_id} completed: {indexed_count} files indexed, {len(errors)} errors",
+            "overall_progress": 100,
+            "processed_items": total_files,
+            "total_items": total_files,
+            "indexed_files": indexed_count,
+            "errors": errors,
+            "timestamp": datetime.now().isoformat()
+        }
+        
+    except Exception as e:
+        # Update error progress
+        progress_tracker_global[session_id] = {
+            "session_id": session_id,
+            "status": "error",
+            "message": f"Batch {batch_id} failed: {str(e)}",
+            "overall_progress": 0,
+            "processed_items": 0,
+            "total_items": len(file_paths),
+            "error": str(e),
+            "timestamp": datetime.now().isoformat()
+        }
 
 # Dropbox Configuration Management endpoints
 @app.get("/api/dropbox/config")
@@ -1473,88 +1587,189 @@ async def get_mongodb_sample_documents(collection_name: str, limit: int = 5):
 
 @app.post("/api/mongodb/index-collection")
 async def index_mongodb_collection(request: Dict[str, Any]):
-    """Index documents from a MongoDB collection"""
+    """Index documents from a MongoDB collection with progress tracking"""
     try:
         collection_name = request.get("collection_name")
         batch_size = request.get("batch_size", 100)
         max_documents = request.get("max_documents", 1000)
+        session_id = request.get("session_id", f"mongodb_{collection_name}_{int(time.time())}")
         
         if not collection_name:
             return {"error": "Collection name is required"}
         
+        # Initialize progress tracking
+        progress_tracker_global[session_id] = {
+            "session_id": session_id,
+            "status": "starting",
+            "message": f"Starting indexing for {collection_name}...",
+            "overall_progress": 0,
+            "processed_items": 0,
+            "total_items": 0,
+            "collection_name": collection_name,
+            "timestamp": datetime.now().isoformat()
+        }
+        
+        # Start indexing in background
+        import asyncio
+        asyncio.create_task(index_mongodb_collection_with_progress(
+            collection_name, batch_size, max_documents, session_id
+        ))
+        
+        return {
+            "message": f"Indexing started for collection {collection_name}",
+            "session_id": session_id,
+            "status": "started"
+        }
+        
+    except Exception as e:
+        return {"error": f"Error starting MongoDB indexing: {str(e)}"}
+
+async def index_mongodb_collection_with_progress(collection_name: str, batch_size: int, max_documents: int, session_id: str):
+    """Index MongoDB collection with progress updates"""
+    try:
         # Connect to MongoDB if not already connected
         if not mongodb_service.client:
             config_result = await get_mongodb_config()
             if not config_result.get("success"):
-                return {"error": "MongoDB not configured"}
+                progress_tracker_global[session_id] = {
+                    "session_id": session_id,
+                    "status": "error",
+                    "message": "MongoDB not configured",
+                    "error": "MongoDB not configured",
+                    "timestamp": datetime.now().isoformat()
+                }
+                return
             
             connection_string = config_result["config"]["connection_string"]
             database_name = config_result["config"]["database_name"]
             success = await mongodb_service.connect(connection_string, database_name)
             if not success:
-                return {"error": "Failed to connect to MongoDB"}
+                progress_tracker_global[session_id] = {
+                    "session_id": session_id,
+                    "status": "error",
+                    "message": "Failed to connect to MongoDB",
+                    "error": "Failed to connect to MongoDB",
+                    "timestamp": datetime.now().isoformat()
+                }
+                return
         
-        # Index the collection
-        result = await mongodb_service.index_collection(collection_name, batch_size, max_documents)
+        # Get the database and collection
+        db = mongodb_service.client[mongodb_service.database_name] if mongodb_service.database_name else mongodb_service.client.get_default_database()
+        collection = db[collection_name]
         
-        if result.get("success"):
-            # Store indexed documents in Elasticsearch
-            indexed_count = 0
-            
-            # Get the database
-            db = mongodb_service.client[mongodb_service.database_name] if mongodb_service.database_name else mongodb_service.client.get_default_database()
-            collection = db[collection_name]
-            
-            # Process documents in batches
-            cursor = collection.find({}).limit(max_documents)
-            
-            for document in cursor:
-                try:
-                    # Process document
-                    doc_data = await mongodb_service._process_document(document, collection_name)
+        # Count total documents
+        total_docs = min(collection.count_documents({}), max_documents)
+        
+        # Update progress - starting
+        progress_tracker_global[session_id] = {
+            "session_id": session_id,
+            "status": "processing",
+            "message": f"Found {total_docs} documents to index in {collection_name}",
+            "overall_progress": 0,
+            "processed_items": 0,
+            "total_items": total_docs,
+            "collection_name": collection_name,
+            "timestamp": datetime.now().isoformat()
+        }
+        
+        # Process documents in batches
+        cursor = collection.find({}).limit(max_documents)
+        indexed_count = 0
+        processed_count = 0
+        errors = []
+        
+        for document in cursor:
+            try:
+                processed_count += 1
+                progress = (processed_count / total_docs) * 100
+                
+                # Update progress
+                progress_tracker_global[session_id] = {
+                    "session_id": session_id,
+                    "status": "processing",
+                    "message": f"Processing document {processed_count}/{total_docs} from {collection_name}",
+                    "overall_progress": progress,
+                    "processed_items": processed_count,
+                    "total_items": total_docs,
+                    "collection_name": collection_name,
+                    "current_document": str(document.get("_id", "unknown")),
+                    "timestamp": datetime.now().isoformat()
+                }
+                
+                # Process document
+                doc_data = await mongodb_service._process_document(document, collection_name)
+                
+                if doc_data and ELASTICSEARCH_AVAILABLE and es:
+                    # Index in Elasticsearch
+                    es.index(
+                        index="documents",
+                        id=doc_data["id"],
+                        body=doc_data
+                    )
                     
-                    if doc_data and ELASTICSEARCH_AVAILABLE and es:
-                        # Index in Elasticsearch
-                        es.index(
-                            index="documents",
-                            id=doc_data["id"],
-                            body=doc_data
-                        )
+                    # Also add to LangChain vector store for semantic search
+                    try:
+                        from langchain_service import langchain_service
+                        from langchain.schema import Document
                         
-                        # Also add to LangChain vector store for semantic search
-                        try:
-                            from langchain_service import langchain_service
-                            from langchain.schema import Document
-                            
-                            # Create a temporary file with the document content
-                            import tempfile
-                            with tempfile.NamedTemporaryFile(mode='w', suffix='.txt', delete=False) as temp_file:
-                                temp_file.write(doc_data["content"])
-                                temp_file_path = temp_file.name
-                            
-                            # Add to LangChain vector store
-                            if langchain_service.add_document_to_vectorstore(
-                                temp_file_path, 
-                                doc_data["id"], 
-                                doc_data["title"]
-                            ):
-                                indexed_count += 1
-                            
-                            # Clean up temporary file
-                            import os
-                            os.unlink(temp_file_path)
-                            
-                        except Exception as e:
-                            logger.error(f"Error adding to LangChain vector store: {e}")
-                            indexed_count += 1  # Still count as indexed in Elasticsearch
+                        # Create a temporary file with the document content
+                        import tempfile
+                        with tempfile.NamedTemporaryFile(mode='w', suffix='.txt', delete=False) as temp_file:
+                            temp_file.write(doc_data["content"])
+                            temp_file_path = temp_file.name
                         
-                except Exception as e:
-                    logger.error(f"Error indexing document: {e}")
-                    continue
+                        # Add to LangChain vector store
+                        if langchain_service.add_document_to_vectorstore(
+                            temp_file_path, 
+                            doc_data["id"], 
+                            doc_data["title"]
+                        ):
+                            indexed_count += 1
+                        
+                        # Clean up temporary file
+                        import os
+                        os.unlink(temp_file_path)
+                        
+                    except Exception as e:
+                        logger.error(f"Error adding to LangChain vector store: {e}")
+                        indexed_count += 1  # Still count as indexed in Elasticsearch
+                    
+            except Exception as e:
+                error_msg = f"Error indexing document {document.get('_id', 'unknown')}: {str(e)}"
+                errors.append(error_msg)
+                logger.error(error_msg)
+                continue
             
-            result["elasticsearch_indexed"] = indexed_count
+            # Small delay to allow progress updates
+            await asyncio.sleep(0.1)
         
-        return result
+        # Update final progress
+        progress_tracker_global[session_id] = {
+            "session_id": session_id,
+            "status": "completed",
+            "message": f"Indexing completed for {collection_name}: {indexed_count} documents indexed, {len(errors)} errors",
+            "overall_progress": 100,
+            "processed_items": total_docs,
+            "total_items": total_docs,
+            "indexed_documents": indexed_count,
+            "collection_name": collection_name,
+            "errors": errors,
+            "timestamp": datetime.now().isoformat()
+        }
+        
+    except Exception as e:
+        # Update error progress
+        progress_tracker_global[session_id] = {
+            "session_id": session_id,
+            "status": "error",
+            "message": f"Indexing failed for {collection_name}: {str(e)}",
+            "overall_progress": 0,
+            "processed_items": 0,
+            "total_items": 0,
+            "collection_name": collection_name,
+            "error": str(e),
+            "timestamp": datetime.now().isoformat()
+        }
         
     except Exception as e:
         return {"error": f"Error indexing MongoDB collection: {str(e)}"}

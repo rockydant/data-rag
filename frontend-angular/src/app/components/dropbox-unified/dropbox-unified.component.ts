@@ -651,17 +651,22 @@ export class DropboxUnifiedComponent implements OnInit, OnDestroy {
     this.totalFilesToIndex = this.filteredFiles.length;
     this.indexingStatus = 'Starting batch indexing...';
 
+    // Generate unique session ID
+    const sessionId = `dropbox_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+
     try {
+      // Start batch indexing
       const result = await this.apiService.indexDropboxBatch(
         this.filteredFiles.map(file => file.path),
-        Math.floor(Math.random() * 10000)
+        Math.floor(Math.random() * 10000),
+        sessionId
       ).toPromise();
 
-      if (result.message) {
+      if (result.message && result.session_id) {
         this.indexingStatus = result.message;
-        this.indexedFilesCount = result.indexed_files || 0;
-        this.indexingProgress = 100;
-        this.isIndexing = false;
+        
+        // Start polling for progress updates
+        this.startProgressPolling(sessionId);
       } else {
         this.error = result.error || 'Failed to start batch indexing';
         this.isIndexing = false;
@@ -671,6 +676,52 @@ export class DropboxUnifiedComponent implements OnInit, OnDestroy {
       this.isIndexing = false;
       console.error('Error indexing Dropbox files:', error);
     }
+  }
+
+  private startProgressPolling(sessionId: string) {
+    const pollInterval = setInterval(async () => {
+      try {
+        const progress = await this.apiService.getProgress(sessionId).toPromise();
+        
+        if (progress.status === 'completed') {
+          // Indexing completed
+          this.indexingProgress = 100;
+          this.indexedFilesCount = progress.indexed_files || this.totalFilesToIndex;
+          this.indexingStatus = progress.message;
+          this.isIndexing = false;
+          clearInterval(pollInterval);
+          
+          // Show completion message
+          console.log('✅ Dropbox indexing completed:', progress);
+        } else if (progress.status === 'error') {
+          // Indexing failed
+          this.error = progress.message || 'Indexing failed';
+          this.isIndexing = false;
+          clearInterval(pollInterval);
+        } else if (progress.status === 'processing' || progress.status === 'starting') {
+          // Update progress
+          this.indexingProgress = progress.overall_progress || 0;
+          this.indexedFilesCount = progress.processed_items || 0;
+          this.indexingStatus = progress.message || 'Processing...';
+          
+          if (progress.current_file) {
+            this.indexingStatus += ` (${progress.current_file})`;
+          }
+        }
+      } catch (error) {
+        console.error('Error polling progress:', error);
+        // Continue polling even if there's an error
+      }
+    }, 1000); // Poll every second
+
+    // Stop polling after 10 minutes to prevent infinite polling
+    setTimeout(() => {
+      clearInterval(pollInterval);
+      if (this.isIndexing) {
+        this.error = 'Indexing timed out';
+        this.isIndexing = false;
+      }
+    }, 600000); // 10 minutes
   }
 
   // WebSocket setup

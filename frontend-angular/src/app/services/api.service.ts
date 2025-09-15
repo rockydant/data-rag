@@ -85,6 +85,13 @@ export class ApiService {
     );
   }
 
+  // Progress tracking
+  getProgress(sessionId: string): Observable<any> {
+    return this.http.get(`${this.baseUrl}/api/progress/${sessionId}`).pipe(
+      catchError(this.handleError)
+    );
+  }
+
   // Available models
   getModels(): Observable<string[]> {
     return this.http.get<{models: string[]}>(`${this.baseUrl}/api/models`).pipe(
@@ -207,10 +214,11 @@ export class ApiService {
     );
   }
 
-  indexDropboxBatch(filePaths: string[], batchId: number): Observable<any> {
+  indexDropboxBatch(filePaths: string[], batchId: number, sessionId?: string): Observable<any> {
     return this.http.post(`${this.baseUrl}/api/dropbox/index-batch`, {
       file_paths: filePaths,
-      batch_id: batchId
+      batch_id: batchId,
+      session_id: sessionId
     }).pipe(
       catchError(this.handleError)
     );

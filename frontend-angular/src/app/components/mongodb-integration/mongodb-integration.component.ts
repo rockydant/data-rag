@@ -288,38 +288,93 @@ export class MongoDBIntegrationComponent implements OnInit {
     this.indexingStatus = `Starting indexing for ${collectionName}...`;
     this.error = '';
 
+    // Generate unique session ID
+    const sessionId = `mongodb_${collectionName}_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+
     try {
+      // Start MongoDB indexing
       const result = await this.apiService.indexMongoDBCollection({
         collection_name: collectionName,
         batch_size: 100,
-        max_documents: 1000
+        max_documents: 1000,
+        session_id: sessionId
       }).toPromise();
       
-      if (result.success) {
-        this.indexingStatus = `Successfully indexed ${result.indexed} documents from ${collectionName}`;
-        this.indexingProgress = 100;
-        this.success = `Indexed ${result.indexed} documents from ${collectionName}`;
+      if (result.message && result.session_id) {
+        this.indexingStatus = result.message;
         
-        // Mark this collection as indexed
-        this.indexedCollections.add(collectionName);
-        
-        // Refresh collections to update counts
-        await this.loadCollections();
-        
-        // Refresh indexing status to get accurate counts
-        await this.loadIndexingStatus();
+        // Start polling for progress updates
+        this.startMongoDBProgressPolling(sessionId, collectionName);
       } else {
-        this.error = result.message || 'Indexing failed';
+        this.error = result.error || 'Failed to start indexing';
         this.indexingStatus = `Indexing failed for ${collectionName}`;
+        this.isIndexing = false;
+        this.indexingCollection = '';
       }
     } catch (error) {
       console.error('Error indexing collection:', error);
       this.error = 'Failed to index collection';
       this.indexingStatus = `Indexing failed for ${collectionName}`;
-    } finally {
       this.isIndexing = false;
       this.indexingCollection = '';
     }
+  }
+
+  private startMongoDBProgressPolling(sessionId: string, collectionName: string) {
+    const pollInterval = setInterval(async () => {
+      try {
+        const progress = await this.apiService.getProgress(sessionId).toPromise();
+        
+        if (progress.status === 'completed') {
+          // Indexing completed
+          this.indexingProgress = 100;
+          this.indexingStatus = progress.message;
+          this.success = `Indexed ${progress.indexed_documents || 0} documents from ${collectionName}`;
+          this.isIndexing = false;
+          this.indexingCollection = '';
+          clearInterval(pollInterval);
+          
+          // Mark this collection as indexed
+          this.indexedCollections.add(collectionName);
+          
+          // Refresh collections to update counts
+          await this.loadCollections();
+          
+          // Refresh indexing status to get accurate counts
+          await this.loadIndexingStatus();
+          
+          // Show completion message
+          console.log('✅ MongoDB indexing completed:', progress);
+        } else if (progress.status === 'error') {
+          // Indexing failed
+          this.error = progress.message || 'Indexing failed';
+          this.isIndexing = false;
+          this.indexingCollection = '';
+          clearInterval(pollInterval);
+        } else if (progress.status === 'processing' || progress.status === 'starting') {
+          // Update progress
+          this.indexingProgress = progress.overall_progress || 0;
+          this.indexingStatus = progress.message || 'Processing...';
+          
+          if (progress.current_document) {
+            this.indexingStatus += ` (Document: ${progress.current_document})`;
+          }
+        }
+      } catch (error) {
+        console.error('Error polling MongoDB progress:', error);
+        // Continue polling even if there's an error
+      }
+    }, 1000); // Poll every second
+
+    // Stop polling after 10 minutes to prevent infinite polling
+    setTimeout(() => {
+      clearInterval(pollInterval);
+      if (this.isIndexing && this.indexingCollection === collectionName) {
+        this.error = 'Indexing timed out';
+        this.isIndexing = false;
+        this.indexingCollection = '';
+      }
+    }, 600000); // 10 minutes
   }
 
   // Helper methods for button states
