@@ -37,7 +37,7 @@ A complete internal RAG (Retrieval Augmented Generation) stack with a profession
                        └─────────────────┘
 ```
 
-## ✅ Current Status: **ENTERPRISE-READY WITH DATABASE INTEGRATION & ENHANCED UX**
+## ✅ Current Status: **ENTERPRISE-READY WITH FULL INDEXING & STATUS MONITORING**
 
 ### **Core Features**
 - ✅ **Professional Angular Frontend**: Modern UI with Tailwind CSS
@@ -80,6 +80,8 @@ A complete internal RAG (Retrieval Augmented Generation) stack with a profession
 - ✅ **MongoDB Integration**: Database switching, collection indexing, and status monitoring
 - ✅ **Unified Dropbox Panel**: Merged configuration and operational features
 - ✅ **Improved UI/UX**: Collapsible collections, better error handling, and responsive design
+- ✅ **Indexing Status Accuracy**: Fixed frontend status display to match backend reality
+- ✅ **Document Visibility**: Resolved document display issues with proper Elasticsearch integration
 
 ### **Enhanced File Type Support (Phase 5 Complete)**
 - ✅ **Text Files**: TXT, MD, RTF with smart encoding detection
@@ -116,6 +118,17 @@ A complete internal RAG (Retrieval Augmented Generation) stack with a profession
 - ✅ **Enhanced Error Handling**: Better debugging and user feedback
 - ✅ **MongoDB Configuration**: Configurable indexing limits and batch processing settings
 - ✅ **Markdown Rendering**: AI answers with markdown formatting now display correctly with proper typography
+- ✅ **Indexing Status Monitoring**: Real-time indexing status display for MongoDB collections
+- ✅ **Document Visibility Fix**: Resolved document display issues with proper Elasticsearch integration
+- ✅ **Status Accuracy**: Corrected frontend status indicators to match backend reality
+
+### **🔧 Recent System Fixes (Latest)**
+- ✅ **Elasticsearch Connection**: Fixed missing scheme parameter causing connection failures
+- ✅ **Document API Enhancement**: Updated `/api/documents` to query Elasticsearch instead of in-memory storage
+- ✅ **Indexing Status Display**: Fixed MongoDB collection indexing status to show accurate "Indexed" vs "Not Indexed" states
+- ✅ **Frontend-Backend Sync**: Corrected data structure mismatches between frontend and backend APIs
+- ✅ **Document Visibility**: Resolved Documents tab showing empty results despite indexed documents
+- ✅ **Status Monitoring**: Enhanced real-time status updates for all system components
 
 ## 🎯 Key Features
 
@@ -180,6 +193,7 @@ A complete internal RAG (Retrieval Augmented Generation) stack with a profession
 - **Timeout Management**: Set maximum indexing time limits (60-3,600 seconds)
 - **Real-time Progress**: Live progress tracking during collection indexing
 - **Status Monitoring**: Track indexing status and completion for each collection
+- **Real-time Status Display**: Accurate "Indexed" vs "Not Indexed" status indicators in UI
 - **LangChain Integration**: MongoDB documents indexed to both Elasticsearch and ChromaDB for hybrid search
 
 ### **🌐 Internet Search Features (Active)**
