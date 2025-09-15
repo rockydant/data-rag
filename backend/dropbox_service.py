@@ -894,7 +894,7 @@ class DropboxService:
                     "app_key": config.get("app_key", ""),
                     "app_secret": config.get("app_secret", ""),
                     "redirect_uri": config.get("redirect_uri", "http://localhost:8081/api/dropbox/callback"),
-                    "configured": bool(config.get("app_key") and config.get("app_secret")),
+                    "configured": True,  # Configuration exists in database
                     "connected": connected
                 }
                 return safe_config

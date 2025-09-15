@@ -164,7 +164,7 @@ export class ApiService {
   }
 
   saveDropboxConfig(config: any): Observable<any> {
-    return this.http.post(`${this.baseUrl}/api/dropbox/config`, config).pipe(
+    return this.http.post(`${this.baseUrl}/api/dropbox/config`, { config }).pipe(
       catchError(this.handleError)
     );
   }
