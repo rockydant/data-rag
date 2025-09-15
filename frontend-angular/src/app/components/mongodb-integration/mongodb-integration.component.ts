@@ -65,11 +65,23 @@ export class MongoDBIntegrationComponent implements OnInit {
   
   // UI state
   isCollectionsExpanded = false;
+  
+  // MongoDB Configuration
+  mongodbConfig: any = null;
+  isConfigExpanded = false;
+  isSavingConfig = false;
+  configForm = {
+    max_documents: 1000,
+    batch_size: 100,
+    auto_index: false,
+    indexing_timeout: 300
+  };
 
   constructor(private apiService: ApiService) {}
 
   ngOnInit() {
     this.loadConfig();
+    this.loadMongoDBConfiguration();
   }
 
   async loadConfig() {
@@ -292,11 +304,11 @@ export class MongoDBIntegrationComponent implements OnInit {
     const sessionId = `mongodb_${collectionName}_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
 
     try {
-      // Start MongoDB indexing
+      // Start MongoDB indexing with configuration values
       const result = await this.apiService.indexMongoDBCollection({
         collection_name: collectionName,
-        batch_size: 100,
-        max_documents: 1000,
+        batch_size: this.configForm.batch_size,
+        max_documents: this.configForm.max_documents,
         session_id: sessionId
       }).toPromise();
       
@@ -429,5 +441,90 @@ export class MongoDBIntegrationComponent implements OnInit {
 
   formatJson(obj: any): string {
     return JSON.stringify(obj, null, 2);
+  }
+
+  // MongoDB Configuration Methods
+  async loadMongoDBConfiguration() {
+    try {
+      const result = await this.apiService.getMongoDBConfiguration().toPromise();
+      
+      if (result && !result.error) {
+        this.mongodbConfig = result;
+        this.configForm = {
+          max_documents: result.max_documents || 1000,
+          batch_size: result.batch_size || 100,
+          auto_index: result.auto_index || false,
+          indexing_timeout: result.indexing_timeout || 300
+        };
+        console.log('✅ MongoDB configuration loaded:', this.mongodbConfig);
+      } else {
+        console.log('ℹ️ No MongoDB configuration found, using defaults');
+        this.mongodbConfig = null;
+      }
+    } catch (error) {
+      console.error('Error loading MongoDB configuration:', error);
+      this.mongodbConfig = null;
+    }
+  }
+
+  async saveMongoDBConfiguration() {
+    this.isSavingConfig = true;
+    this.error = '';
+    this.success = '';
+
+    try {
+      const result = await this.apiService.setMongoDBConfiguration(this.configForm).toPromise();
+      
+      if (result.message) {
+        this.success = result.message;
+        this.mongodbConfig = result.config;
+        console.log('✅ MongoDB configuration saved:', this.mongodbConfig);
+      } else {
+        this.error = result.error || 'Failed to save configuration';
+      }
+    } catch (error) {
+      console.error('Error saving MongoDB configuration:', error);
+      this.error = 'Failed to save MongoDB configuration';
+    } finally {
+      this.isSavingConfig = false;
+    }
+  }
+
+  async deleteMongoDBConfiguration() {
+    if (!confirm('Are you sure you want to delete the MongoDB indexing configuration? This will reset all settings to defaults.')) {
+      return;
+    }
+
+    this.isSavingConfig = true;
+    this.error = '';
+    this.success = '';
+
+    try {
+      const result = await this.apiService.deleteMongoDBConfiguration().toPromise();
+      
+      if (result.message) {
+        this.success = result.message;
+        this.mongodbConfig = null;
+        this.configForm = {
+          max_documents: 1000,
+          batch_size: 100,
+          auto_index: false,
+          indexing_timeout: 300
+        };
+        console.log('✅ MongoDB configuration deleted');
+      } else {
+        this.error = result.error || 'Failed to delete configuration';
+      }
+    } catch (error) {
+      console.error('Error deleting MongoDB configuration:', error);
+      this.error = 'Failed to delete MongoDB configuration';
+    } finally {
+      this.isSavingConfig = false;
+    }
+  }
+
+  toggleConfigExpanded(): void {
+    this.isConfigExpanded = !this.isConfigExpanded;
+    console.log('⚙️ MongoDB config expanded:', this.isConfigExpanded);
   }
 }

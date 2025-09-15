@@ -14,6 +14,7 @@ import time
 import json
 import hashlib
 import logging
+import asyncio
 from elasticsearch import Elasticsearch
 from elasticsearch.exceptions import NotFoundError
 
@@ -1590,12 +1591,21 @@ async def index_mongodb_collection(request: Dict[str, Any]):
     """Index documents from a MongoDB collection with progress tracking"""
     try:
         collection_name = request.get("collection_name")
-        batch_size = request.get("batch_size", 100)
-        max_documents = request.get("max_documents", 1000)
         session_id = request.get("session_id", f"mongodb_{collection_name}_{int(time.time())}")
         
         if not collection_name:
             return {"error": "Collection name is required"}
+        
+        # Get MongoDB configuration
+        config = await mongodb_service.get_config()
+        if "error" in config:
+            # Use defaults if config fails
+            batch_size = request.get("batch_size", 100)
+            max_documents = request.get("max_documents", 1000)
+        else:
+            # Use config values, but allow request to override
+            batch_size = request.get("batch_size", config.get("batch_size", 100))
+            max_documents = request.get("max_documents", config.get("max_documents", 1000))
         
         # Initialize progress tracking
         progress_tracker_global[session_id] = {
@@ -1840,6 +1850,38 @@ async def get_collections_indexing_status():
         
     except Exception as e:
         return {"error": f"Error getting indexing status: {str(e)}"}
+
+@app.get("/api/mongodb/config")
+async def get_mongodb_config():
+    """Get MongoDB configuration"""
+    try:
+        # Get config from database
+        config = await mongodb_service.get_config()
+        return config
+    except Exception as e:
+        logger.error(f"Error getting MongoDB config: {e}")
+        return {"error": f"Failed to get MongoDB config: {str(e)}"}
+
+@app.post("/api/mongodb/config")
+async def set_mongodb_config(request: dict):
+    """Set MongoDB configuration"""
+    try:
+        config = request.get("config", {})
+        result = await mongodb_service.set_config(config)
+        return result
+    except Exception as e:
+        logger.error(f"Error setting MongoDB config: {e}")
+        return {"error": f"Failed to set MongoDB config: {str(e)}"}
+
+@app.delete("/api/mongodb/config")
+async def delete_mongodb_config():
+    """Delete MongoDB configuration"""
+    try:
+        result = await mongodb_service.delete_config()
+        return result
+    except Exception as e:
+        logger.error(f"Error deleting MongoDB config: {e}")
+        return {"error": f"Failed to delete MongoDB config: {str(e)}"}
 
 @app.get("/api/documents/indexed")
 async def list_indexed_documents(

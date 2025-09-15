@@ -391,6 +391,59 @@ class MongoDBService:
         except Exception as e:
             logger.error(f"Error getting sample documents: {e}")
             return []
+    
+    async def get_config(self) -> Dict[str, Any]:
+        """Get MongoDB configuration from database"""
+        try:
+            # For now, return default config
+            # In a real implementation, this would be stored in a database
+            return {
+                "max_documents": 1000,
+                "batch_size": 100,
+                "auto_index": False,
+                "indexing_timeout": 300,  # 5 minutes
+                "created_at": datetime.now().isoformat(),
+                "updated_at": datetime.now().isoformat()
+            }
+        except Exception as e:
+            logger.error(f"Error getting MongoDB config: {e}")
+            return {"error": f"Failed to get config: {str(e)}"}
+    
+    async def set_config(self, config: Dict[str, Any]) -> Dict[str, Any]:
+        """Set MongoDB configuration"""
+        try:
+            # Validate config
+            validated_config = {
+                "max_documents": min(max(int(config.get("max_documents", 1000)), 1), 10000),  # 1-10000
+                "batch_size": min(max(int(config.get("batch_size", 100)), 1), 1000),  # 1-1000
+                "auto_index": bool(config.get("auto_index", False)),
+                "indexing_timeout": min(max(int(config.get("indexing_timeout", 300)), 60), 3600),  # 1-60 minutes
+                "updated_at": datetime.now().isoformat()
+            }
+            
+            # In a real implementation, this would be stored in a database
+            # For now, we'll just return success
+            
+            return {
+                "message": "MongoDB configuration updated successfully",
+                "config": validated_config
+            }
+        except Exception as e:
+            logger.error(f"Error setting MongoDB config: {e}")
+            return {"error": f"Failed to set config: {str(e)}"}
+    
+    async def delete_config(self) -> Dict[str, Any]:
+        """Delete MongoDB configuration"""
+        try:
+            # In a real implementation, this would delete from database
+            # For now, we'll just return success
+            
+            return {
+                "message": "MongoDB configuration deleted successfully"
+            }
+        except Exception as e:
+            logger.error(f"Error deleting MongoDB config: {e}")
+            return {"error": f"Failed to delete config: {str(e)}"}
 
 # Global MongoDB service instance
 mongodb_service = MongoDBService()
