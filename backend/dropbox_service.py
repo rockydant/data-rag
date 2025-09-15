@@ -414,8 +414,8 @@ class DropboxService:
             if "error" in files_result:
                 return files_result
 
-            # Filter for supported file types only
-            supported_types = ["pdf", "docx", "doc", "txt", "md", "html", "htm", "csv", "xlsx", "xls", "json", "xml", "yaml", "yml", "rtf", "py", "js", "ts", "css", "scss", "sql", "sh", "bash", "cpp", "c", "java", "php", "rb", "go", "rs", "swift", "kt", "scala", "r", "m"]
+            # Filter for supported file types only - use file processor's supported types
+            supported_types = file_processor.get_supported_types()
             
             supported_files = [f for f in files_result if f.get("file_type", "").lower() in supported_types]
             files = supported_files[:max_files]  # Limit number of files

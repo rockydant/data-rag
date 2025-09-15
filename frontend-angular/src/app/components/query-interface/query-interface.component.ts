@@ -70,7 +70,7 @@ import { marked } from 'marked';
                 type="file"
                 #fileInput
                 (change)="onFileSelected($event)"
-                accept=".pdf,.txt,.docx,.md,.html"
+                accept=".pdf,.docx,.doc,.txt,.md,.rtf,.html,.htm,.csv,.xlsx,.xls,.json,.xml,.yaml,.yml,.png,.jpg,.jpeg,.gif,.bmp,.tiff,.webp,.py,.js,.ts,.css,.scss,.sql,.sh,.bash,.cpp,.c,.java,.php,.rb,.go,.rs,.swift,.kt,.scala,.r,.matlab,.m"
                 class="hidden"
                 multiple>
               
