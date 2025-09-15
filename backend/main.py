@@ -471,39 +471,52 @@ async def system_cleanup():
     try:
         logger.info("🧹 Starting system cleanup...")
         
-        # 1. Docker system cleanup
+        # 1. Docker system cleanup (if available)
         try:
-            logger.info("🐳 Cleaning up Docker system...")
-            result = subprocess.run(
-                ["docker", "system", "prune", "-af", "--volumes"],
+            logger.info("🐳 Checking Docker availability...")
+            # First check if docker command is available
+            docker_check = subprocess.run(
+                ["which", "docker"],
                 capture_output=True,
                 text=True,
-                timeout=300  # 5 minutes timeout
+                timeout=10
             )
             
-            if result.returncode == 0:
-                # Parse output to extract cleanup statistics
-                output = result.stdout
-                if "deleted" in output.lower():
-                    # Extract numbers from output (rough estimation)
-                    lines = output.split('\n')
-                    for line in lines:
-                        if "images" in line.lower() and "deleted" in line.lower():
-                            cleanup_results["docker_images_removed"] += 1
-                        elif "containers" in line.lower() and "deleted" in line.lower():
-                            cleanup_results["docker_containers_removed"] += 1
-                        elif "volumes" in line.lower() and "deleted" in line.lower():
-                            cleanup_results["docker_volumes_removed"] += 1
-                        elif "networks" in line.lower() and "deleted" in line.lower():
-                            cleanup_results["docker_networks_removed"] += 1
-                        elif "space reclaimed" in line.lower():
-                            # Extract space freed (rough estimation)
-                            cleanup_results["space_freed_mb"] += 100  # Conservative estimate
+            if docker_check.returncode == 0:
+                logger.info("🐳 Docker found, performing system cleanup...")
+                result = subprocess.run(
+                    ["docker", "system", "prune", "-af", "--volumes"],
+                    capture_output=True,
+                    text=True,
+                    timeout=300  # 5 minutes timeout
+                )
                 
-                logger.info("✅ Docker system cleanup completed")
+                if result.returncode == 0:
+                    # Parse output to extract cleanup statistics
+                    output = result.stdout
+                    if "deleted" in output.lower():
+                        # Extract numbers from output (rough estimation)
+                        lines = output.split('\n')
+                        for line in lines:
+                            if "images" in line.lower() and "deleted" in line.lower():
+                                cleanup_results["docker_images_removed"] += 1
+                            elif "containers" in line.lower() and "deleted" in line.lower():
+                                cleanup_results["docker_containers_removed"] += 1
+                            elif "volumes" in line.lower() and "deleted" in line.lower():
+                                cleanup_results["docker_volumes_removed"] += 1
+                            elif "networks" in line.lower() and "deleted" in line.lower():
+                                cleanup_results["docker_networks_removed"] += 1
+                            elif "space reclaimed" in line.lower():
+                                # Extract space freed (rough estimation)
+                                cleanup_results["space_freed_mb"] += 100  # Conservative estimate
+                    
+                    logger.info("✅ Docker system cleanup completed")
+                else:
+                    logger.warning(f"⚠️ Docker cleanup had issues: {result.stderr}")
+                    cleanup_results["errors"].append(f"Docker cleanup: {result.stderr}")
             else:
-                logger.warning(f"⚠️ Docker cleanup had issues: {result.stderr}")
-                cleanup_results["errors"].append(f"Docker cleanup: {result.stderr}")
+                logger.info("ℹ️ Docker not available in container, skipping Docker cleanup")
+                cleanup_results["errors"].append("Docker not available in container - use Docker Desktop or host system for Docker cleanup")
                 
         except subprocess.TimeoutExpired:
             logger.warning("⚠️ Docker cleanup timed out")
@@ -588,8 +601,13 @@ async def system_cleanup():
             logger.error(f"❌ Elasticsearch cleanup error: {e}")
             cleanup_results["errors"].append(f"Elasticsearch cleanup error: {str(e)}")
         
-        cleanup_results["success"] = len(cleanup_results["errors"]) == 0
-        cleanup_results["message"] = f"Cleanup completed. Removed {cleanup_results['temp_files_removed']} temp files, freed ~{cleanup_results['space_freed_mb']}MB"
+        # Determine success - consider it successful if temp files were cleaned even if Docker cleanup failed
+        cleanup_results["success"] = cleanup_results["temp_files_removed"] > 0 or len([e for e in cleanup_results["errors"] if "Docker not available" not in e]) == 0
+        
+        if cleanup_results["temp_files_removed"] > 0:
+            cleanup_results["message"] = f"Cleanup completed. Removed {cleanup_results['temp_files_removed']} temp files, freed ~{cleanup_results['space_freed_mb']}MB"
+        else:
+            cleanup_results["message"] = "Cleanup completed. No temporary files found to remove."
         
         logger.info(f"🧹 System cleanup completed: {cleanup_results['message']}")
         return cleanup_results

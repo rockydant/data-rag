@@ -153,10 +153,17 @@ interface CleanupResult {
 
           <!-- Errors -->
           <div *ngIf="cleanupResult.errors && cleanupResult.errors.length > 0" class="bg-yellow-50 border border-yellow-200 rounded-xl p-4">
-            <h4 class="text-sm font-medium text-yellow-800 mb-2">⚠️ Minor Issues:</h4>
+            <h4 class="text-sm font-medium text-yellow-800 mb-2">⚠️ Information:</h4>
             <ul class="text-sm text-yellow-700 space-y-1">
               <li *ngFor="let error of cleanupResult.errors">• {{ error }}</li>
             </ul>
+            <div *ngIf="hasDockerUnavailableError()" class="mt-3 p-3 bg-blue-50 rounded-lg">
+              <p class="text-sm text-blue-700">
+                <strong>💡 Tip:</strong> For Docker cleanup, use Docker Desktop directly or run 
+                <code class="bg-blue-100 px-1 rounded">docker system prune -af --volumes</code> 
+                in your terminal to clean up Docker images and containers.
+              </p>
+            </div>
           </div>
         </div>
 
@@ -187,6 +194,12 @@ interface CleanupResult {
               Your documents, databases, and application data will not be affected.
             </p>
           </div>
+          <div class="mt-3 p-3 bg-orange-50 rounded-lg">
+            <p class="text-sm text-orange-700">
+              <strong>Docker Cleanup:</strong> Docker cleanup requires Docker to be available in the container. 
+              For comprehensive Docker cleanup, use Docker Desktop or run cleanup commands directly on your host system.
+            </p>
+          </div>
         </div>
       </div>
     </div>
@@ -200,6 +213,10 @@ export class SystemCleanupComponent implements OnInit {
 
   ngOnInit() {
     // Component initialization
+  }
+
+  hasDockerUnavailableError(): boolean {
+    return this.cleanupResult?.errors?.some(e => e.includes('Docker not available')) || false;
   }
 
   async performCleanup() {
