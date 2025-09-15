@@ -877,13 +877,25 @@ class DropboxService:
         try:
             config = config_db.get_dropbox_config()
             if config:
+                # Check if token is valid by testing connection
+                connected = False
+                if config.get("access_token"):
+                    try:
+                        # Test the token by making a simple API call
+                        test_dbx = dropbox.Dropbox(config["access_token"])
+                        test_dbx.users_get_current_account()
+                        connected = True
+                    except Exception as e:
+                        print(f"Dropbox token validation failed: {e}")
+                        connected = False
+                
                 # Don't return sensitive tokens in config
                 safe_config = {
                     "app_key": config.get("app_key", ""),
                     "app_secret": config.get("app_secret", ""),
                     "redirect_uri": config.get("redirect_uri", "http://localhost:8081/api/dropbox/callback"),
                     "configured": bool(config.get("app_key") and config.get("app_secret")),
-                    "connected": bool(config.get("access_token"))
+                    "connected": connected
                 }
                 return safe_config
             else:

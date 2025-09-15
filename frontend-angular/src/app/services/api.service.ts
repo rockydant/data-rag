@@ -87,7 +87,7 @@ export class ApiService {
 
   // Progress tracking
   getProgress(sessionId: string): Observable<any> {
-    return this.http.get(`${this.baseUrl}/api/progress/${sessionId}`).pipe(
+    return this.http.get(`${this.baseUrl}/api/system/progress/${sessionId}`).pipe(
       catchError(this.handleError)
     );
   }

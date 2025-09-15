@@ -27,7 +27,7 @@ async def get_dropbox_auth_url():
         if not DROPBOX_AVAILABLE:
             return {"error": "Dropbox service not available"}
         
-        auth_url = await dropbox_service.get_auth_url()
+        auth_url = dropbox_service.get_auth_url()
         return {
             "success": True,
             "auth_url": auth_url
@@ -44,7 +44,7 @@ async def get_dropbox_status():
         if not DROPBOX_AVAILABLE:
             return {"error": "Dropbox service not available"}
         
-        status = await dropbox_service.get_status()
+        status = dropbox_service.get_service_status()
         return {
             "success": True,
             "status": status
@@ -68,7 +68,8 @@ async def dropbox_oauth_callback(code: str = None, error: str = None):
             return {"error": "Dropbox service not available"}
         
         # Exchange code for access token
-        success = await dropbox_service.handle_oauth_callback(code)
+        result = await dropbox_service.exchange_code_for_token(code)
+        success = result.get("success", False)
         
         if success:
             return {
@@ -139,7 +140,7 @@ async def scan_and_index_dropbox_files(request: dict):
         max_files = request.get("max_files", 100)
         
         # Scan files
-        scan_result = await dropbox_service.scan_files(folder_path, max_files)
+        scan_result = await dropbox_service.scan_and_index_files(folder_path, max_files)
         
         return {
             "success": True,
@@ -165,7 +166,7 @@ async def index_dropbox_files_to_elasticsearch(request: dict):
             return {"error": "No file paths provided"}
         
         # Index files
-        result = await dropbox_service.index_files_to_elasticsearch(file_paths)
+        result = await dropbox_service.index_files_to_elasticsearch_batch("/", 100)
         
         return {
             "success": True,

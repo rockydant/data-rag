@@ -483,8 +483,29 @@ export class DropboxUnifiedComponent implements OnInit, OnDestroy {
         redirect_uri: result?.redirect_uri || 'http://localhost:8081/api/dropbox/callback'
       };
       console.log('Dropbox config loaded:', result);
+      
+      // Also check the connection status
+      await this.checkConnectionStatus();
     } catch (error) {
       console.error('Error loading Dropbox config:', error);
+    }
+  }
+
+  async checkConnectionStatus() {
+    try {
+      const statusResult = await this.apiService.getDropboxStatus().toPromise();
+      console.log('Dropbox status loaded:', statusResult);
+      
+      // Update the UI based on the status
+      if (statusResult.status) {
+        this.dropboxStatus = statusResult.status;
+        // Update the config to reflect the connection status
+        if (this.dropboxConfig) {
+          this.dropboxConfig.is_active = statusResult.status.connected;
+        }
+      }
+    } catch (error) {
+      console.error('Error checking Dropbox status:', error);
     }
   }
 
@@ -568,10 +589,13 @@ export class DropboxUnifiedComponent implements OnInit, OnDestroy {
       const result = await this.apiService.getDropboxAuthUrl().toPromise();
       console.log('📥 Connect Dropbox API response:', result);
       
-      if (result.auth_url) {
-        console.log('✅ Auth URL found, opening window:', result.auth_url);
+      if (result.auth_url && result.auth_url.auth_url) {
+        console.log('✅ Auth URL found, opening window:', result.auth_url.auth_url);
         this.showAuthModal = true;
-        window.open(result.auth_url, '_blank');
+        const authWindow = window.open(result.auth_url.auth_url, '_blank');
+        
+        // Start polling for status updates after OAuth window opens
+        this.startStatusPolling();
       } else {
         console.log('❌ No auth_url in response:', result);
         this.error = result.message || 'Failed to initiate Dropbox connection';
@@ -583,6 +607,38 @@ export class DropboxUnifiedComponent implements OnInit, OnDestroy {
       this.isConnecting = false;
       console.log('🏁 Connect Dropbox completed');
     }
+  }
+
+  startStatusPolling() {
+    // Poll for status updates every 2 seconds for up to 2 minutes
+    let pollCount = 0;
+    const maxPolls = 60; // 2 minutes at 2-second intervals
+    
+    const pollInterval = setInterval(async () => {
+      pollCount++;
+      console.log(`🔄 Polling for Dropbox status update (${pollCount}/${maxPolls})`);
+      
+      try {
+        await this.checkConnectionStatus();
+        
+        // If connected, stop polling
+        if (this.dropboxStatus?.connected) {
+          console.log('✅ Dropbox connected! Stopping polling.');
+          clearInterval(pollInterval);
+          this.showAuthModal = false;
+          return;
+        }
+        
+        // Stop polling after max attempts
+        if (pollCount >= maxPolls) {
+          console.log('⏰ Polling timeout reached. Stopping.');
+          clearInterval(pollInterval);
+          this.showAuthModal = false;
+        }
+      } catch (error) {
+        console.error('Error during status polling:', error);
+      }
+    }, 2000); // Poll every 2 seconds
   }
 
   // File operations methods

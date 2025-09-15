@@ -84,9 +84,9 @@ async def list_indexed_documents(
             except Exception as e:
                 logger.warning(f"Elasticsearch query failed: {e}")
                 # Fallback to in-memory documents
-                for doc_id, doc_data in uploaded_documents.items():
+                for i, doc_data in enumerate(uploaded_documents):
                     doc = doc_data.copy()
-                    doc["id"] = doc_id
+                    doc["id"] = f"doc_{i}"
                     doc["source"] = "upload"
                     response["documents"].append(doc)
         
@@ -324,7 +324,7 @@ async def list_documents():
     try:
         return {
             "success": True,
-            "documents": list(uploaded_documents.values()),
+            "documents": uploaded_documents,
             "count": len(uploaded_documents)
         }
     except Exception as e:
@@ -376,11 +376,11 @@ async def sync_documents_to_elasticsearch():
         synced_count = 0
         errors = []
         
-        for document_id, document_data in uploaded_documents.items():
+        for i, document_data in enumerate(uploaded_documents):
             try:
                 # Add metadata
                 document_data.update({
-                    "id": document_id,
+                    "id": f"doc_{i}",
                     "source": "upload",
                     "indexed_at": datetime.now().isoformat()
                 })
@@ -416,7 +416,7 @@ async def update_file_types():
     try:
         updated_count = 0
         
-        for document_id, document_data in uploaded_documents.items():
+        for i, document_data in enumerate(uploaded_documents):
             try:
                 file_path = document_data.get("file_path")
                 if file_path and os.path.exists(file_path):
