@@ -57,10 +57,12 @@ async def execute_workflow(request: dict):
             return {"error": "Query is required"}
         
         # Execute workflow
+        model_name = request.get("model", "llama3.1:8b")
         result = await langgraph_service.execute_workflow(
             workflow_type=workflow_type,
             query=query,
-            parameters=parameters
+            thread_id=parameters.get("thread_id"),
+            model_name=model_name
         )
         
         return {

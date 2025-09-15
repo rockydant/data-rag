@@ -12,7 +12,7 @@ from langchain_service import langchain_service
 logger = logging.getLogger(__name__)
 
 # Create router
-router = APIRouter(prefix="/api", tags=["search"])
+router = APIRouter(prefix="/api/search", tags=["search"])
 
 # Service availability flags
 LANGCHAIN_AVAILABLE = True

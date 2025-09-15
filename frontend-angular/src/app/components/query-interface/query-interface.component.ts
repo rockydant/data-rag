@@ -36,11 +36,11 @@ import { marked } from 'marked';
             [(ngModel)]="queryRequest.model" 
             name="model"
             class="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-200 bg-white text-gray-900"
-            [disabled]="isLoading">
-            <option value="llama3.1:8b">llama3.1:8b (Recommended)</option>
-            <option value="llama3:8b">llama3:8b</option>
-            <option value="llama3.1:70b">llama3.1:70b (High Quality)</option>
-            <option value="codellama:7b">codellama:7b (Code Focused)</option>
+            [disabled]="isLoading || isLoadingModels">
+            <option *ngIf="isLoadingModels" value="" disabled>Loading models...</option>
+            <option *ngFor="let model of availableModels" [value]="model.name">
+              {{ model.displayName }}
+            </option>
           </select>
         </div>
 
@@ -237,6 +237,10 @@ export class QueryInterfaceComponent implements OnInit {
   isLoading = false;
   errorMessage = '';
   
+  // Model selection properties
+  availableModels: any[] = [];
+  isLoadingModels = false;
+  
   // File upload properties
   isDragOver = false;
   uploadingFiles: Array<{name: string, progress: number, status: string}> = [];
@@ -245,7 +249,56 @@ export class QueryInterfaceComponent implements OnInit {
   constructor(private apiService: ApiService) {}
 
   ngOnInit(): void {
-    // Initialize component
+    // Load available models
+    this.loadAvailableModels();
+  }
+  
+  loadAvailableModels(): void {
+    this.isLoadingModels = true;
+    this.apiService.getModels().subscribe({
+      next: (response) => {
+        if (response.success && response.models) {
+          this.availableModels = response.models.map((model: any) => ({
+            name: model.name,
+            size: model.size,
+            modified_at: model.modified_at,
+            displayName: this.getModelDisplayName(model.name)
+          }));
+          
+          // Set default model if current selection is not available
+          const currentModelExists = this.availableModels.some(m => m.name === this.queryRequest.model);
+          if (!currentModelExists && this.availableModels.length > 0) {
+            this.queryRequest.model = this.availableModels[0].name;
+          }
+        }
+        this.isLoadingModels = false;
+      },
+      error: (error) => {
+        console.error('Error loading models:', error);
+        this.isLoadingModels = false;
+        // Fallback to hardcoded models if API fails
+        this.availableModels = [
+          { name: 'llama3.1:8b', displayName: 'llama3.1:8b (Recommended)' },
+          { name: 'llama3:8b', displayName: 'llama3:8b' },
+          { name: 'llama3:70b', displayName: 'llama3:70b (High Quality)' },
+          { name: 'codegemma:latest', displayName: 'codegemma:latest (Code Focused)' }
+        ];
+      }
+    });
+  }
+  
+  getModelDisplayName(modelName: string): string {
+    const modelInfo: { [key: string]: string } = {
+      'llama3.1:8b': 'llama3.1:8b (Recommended)',
+      'llama3:8b': 'llama3:8b',
+      'llama3:latest': 'llama3:latest',
+      'llama3:70b': 'llama3:70b (High Quality)',
+      'gpt-oss:20b': 'gpt-oss:20b (Large Model)',
+      'mistral-nemo:latest': 'mistral-nemo:latest (Specialized)',
+      'codegemma:latest': 'codegemma:latest (Code Focused)',
+      'thewindmom/llama3-med42-8b:latest': 'llama3-med42:8b (Medical)'
+    };
+    return modelInfo[modelName] || modelName;
   }
 
   renderMarkdown(text: string): string {

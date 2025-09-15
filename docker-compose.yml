@@ -58,6 +58,36 @@ services:
             model: ollama/llama3:8b
             api_base: http://host.docker.internal:11434
             api_key: ollama
+        - model_name: llama3:latest
+          litellm_params:
+            model: ollama/llama3:latest
+            api_base: http://host.docker.internal:11434
+            api_key: ollama
+        - model_name: gpt-oss:20b
+          litellm_params:
+            model: ollama/gpt-oss:20b
+            api_base: http://host.docker.internal:11434
+            api_key: ollama
+        - model_name: llama3:70b
+          litellm_params:
+            model: ollama/llama3:70b
+            api_base: http://host.docker.internal:11434
+            api_key: ollama
+        - model_name: mistral-nemo:latest
+          litellm_params:
+            model: ollama/mistral-nemo:latest
+            api_base: http://host.docker.internal:11434
+            api_key: ollama
+        - model_name: codegemma:latest
+          litellm_params:
+            model: ollama/codegemma:latest
+            api_base: http://host.docker.internal:11434
+            api_key: ollama
+        - model_name: thewindmom/llama3-med42-8b:latest
+          litellm_params:
+            model: ollama/thewindmom/llama3-med42-8b:latest
+            api_base: http://host.docker.internal:11434
+            api_key: ollama
     ports:
       - "4000:4000"
     command: ["litellm", "--port", "4000", "--host", "0.0.0.0"]

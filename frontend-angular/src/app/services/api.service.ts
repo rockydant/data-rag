@@ -93,9 +93,8 @@ export class ApiService {
   }
 
   // Available models
-  getModels(): Observable<string[]> {
-    return this.http.get<{models: string[]}>(`${this.baseUrl}/api/models`).pipe(
-      map(response => response.models),
+  getModels(): Observable<any> {
+    return this.http.get<any>(`${this.baseUrl}/api/search/models`).pipe(
       catchError(this.handleError)
     );
   }

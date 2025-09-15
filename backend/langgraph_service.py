@@ -77,6 +77,18 @@ class LangGraphWorkflowService:
             WorkflowType.CONVERSATIONAL: self._create_conversational_workflow()
         }
     
+    def _create_llm_for_model(self, model_name: str = "llama3.1:8b"):
+        """Create a new LLM instance for the specified model"""
+        try:
+            return Ollama(
+                model=model_name,
+                base_url="http://host.docker.internal:11434"
+            )
+        except Exception as e:
+            print(f"❌ Error creating LLM for model {model_name}: {e}")
+            # Fallback to default model
+            return Ollama(model="llama3.1:8b", base_url="http://host.docker.internal:11434")
+    
     def _create_simple_qa_workflow(self) -> StateGraph:
         """Simple Q&A workflow using existing LangChain"""
         workflow = StateGraph(WorkflowState)
@@ -186,7 +198,8 @@ class LangGraphWorkflowService:
                 """
                 
                 # Use LLM for synthesis
-                llm = Ollama(model="llama3.1:8b", base_url="http://host.docker.internal:11434")
+                model_name = state.metadata.get("model_name", "llama3.1:8b")
+                llm = self._create_llm_for_model(model_name)
                 synthesis_result = llm.invoke(synthesis_prompt)
                 
                 state["synthesis"] = synthesis_result
@@ -296,7 +309,8 @@ class LangGraphWorkflowService:
             """Generate comprehensive summary"""
             try:
                 # Generate summary using LLM
-                llm = Ollama(model="llama3.1:8b", base_url="http://host.docker.internal:11434")
+                model_name = state.metadata.get("model_name", "llama3.1:8b")
+                llm = self._create_llm_for_model(model_name)
                 summary = llm.invoke(f"Generate a comprehensive summary of: {state['query']}")
                 
                 state["synthesis"] = summary
@@ -427,7 +441,8 @@ class LangGraphWorkflowService:
                 Provide a comprehensive analysis combining all sources.
                 """
                 
-                llm = Ollama(model="llama3.1:8b", base_url="http://host.docker.internal:11434")
+                model_name = state.metadata.get("model_name", "llama3.1:8b")
+                llm = self._create_llm_for_model(model_name)
                 synthesis_result = llm.invoke(synthesis_prompt)
                 
                 state["synthesis"] = synthesis_result
@@ -516,7 +531,7 @@ class LangGraphWorkflowService:
         
         return workflow.compile(checkpointer=self.memory)
     
-    async def execute_workflow(self, workflow_type: WorkflowType, query: str, thread_id: str = None) -> Dict[str, Any]:
+    async def execute_workflow(self, workflow_type: WorkflowType, query: str, thread_id: str = None, model_name: str = "llama3.1:8b") -> Dict[str, Any]:
         """Execute a workflow"""
         try:
             if workflow_type not in self.workflows:
@@ -538,7 +553,7 @@ class LangGraphWorkflowService:
                 workflow_type=workflow_type.value,
                 current_step=0,
                 total_steps=0,
-                metadata={}
+                metadata={"model_name": model_name}
             )
             
             # Execute workflow

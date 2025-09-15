@@ -48,13 +48,13 @@ class LangChainRAGService:
                 separators=["\n\n", "\n", " ", ""]
             )
             
-            # Initialize Ollama embeddings
+            # Initialize Ollama embeddings (default model)
             self.embeddings = OllamaEmbeddings(
                 model="llama3.1:8b",
                 base_url="http://host.docker.internal:11434"
             )
             
-            # Initialize Ollama LLM
+            # Initialize default Ollama LLM
             self.llm = Ollama(
                 model="llama3.1:8b",
                 base_url="http://host.docker.internal:11434"
@@ -134,6 +134,18 @@ Answer:"""
             print(f"❌ Error initializing QA chain: {e}")
             raise e
     
+    def _create_llm_for_model(self, model_name: str):
+        """Create a new LLM instance for the specified model"""
+        try:
+            return Ollama(
+                model=model_name,
+                base_url="http://host.docker.internal:11434"
+            )
+        except Exception as e:
+            print(f"❌ Error creating LLM for model {model_name}: {e}")
+            # Fallback to default model
+            return self.llm
+    
     def add_document_to_vectorstore(self, file_path: str, document_id: str, title: str) -> bool:
         """Add a document to the vector store with chunking and embedding"""
         try:
@@ -187,7 +199,7 @@ Answer:"""
             print(f"❌ Error removing document from vector store: {e}")
             return False
     
-    def query_documents(self, query: str, search_type: str = "semantic", filters: Optional[Dict] = None) -> Dict[str, Any]:
+    def query_documents(self, query: str, search_type: str = "semantic", filters: Optional[Dict] = None, model_name: str = None) -> Dict[str, Any]:
         """Query documents using semantic search and return enhanced response"""
         try:
             if not self.initialized:
@@ -197,8 +209,49 @@ Answer:"""
                     "error": "Service not initialized"
                 }
             
-            # Use QA chain to get response
-            result = self.qa_chain({"query": query})
+            # Create QA chain with specified model if different from default
+            if model_name and model_name != "llama3.1:8b":
+                # Create new LLM instance for the specified model
+                custom_llm = self._create_llm_for_model(model_name)
+                
+                # Create optimized prompt template
+                prompt_template = """You are a helpful AI assistant that answers questions based on provided document context. 
+
+Context from documents:
+{context}
+
+Question: {question}
+
+Instructions:
+- Provide a natural, conversational answer based on the context above
+- Be helpful, clear, and engaging
+- If the context doesn't contain enough information to fully answer the question, say so and provide what information is available
+- Use specific examples from the documents when relevant
+- Structure your response clearly with bullet points or paragraphs as appropriate
+
+Answer:"""
+
+                PROMPT = PromptTemplate(
+                    template=prompt_template,
+                    input_variables=["context", "question"]
+                )
+                
+                # Create custom QA chain with the specified model
+                custom_qa_chain = RetrievalQA.from_chain_type(
+                    llm=custom_llm,
+                    chain_type="stuff",
+                    retriever=self.vectorstore.as_retriever(
+                        search_kwargs={"k": 5}  # Retrieve top 5 most relevant chunks
+                    ),
+                    chain_type_kwargs={"prompt": PROMPT},
+                    return_source_documents=True
+                )
+                
+                # Use custom QA chain
+                result = custom_qa_chain({"query": query})
+            else:
+                # Use default QA chain
+                result = self.qa_chain({"query": query})
             
             # Extract sources with metadata
             sources = []
