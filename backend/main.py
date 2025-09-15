@@ -1596,8 +1596,8 @@ async def index_mongodb_collection(request: Dict[str, Any]):
         if not collection_name:
             return {"error": "Collection name is required"}
         
-        # Get MongoDB configuration
-        config = await mongodb_service.get_config()
+        # Get MongoDB indexing configuration
+        config = await mongodb_service.get_indexing_config()
         if "error" in config:
             # Use defaults if config fails
             batch_size = request.get("batch_size", 100)
@@ -1853,35 +1853,35 @@ async def get_collections_indexing_status():
 
 @app.get("/api/mongodb/config")
 async def get_mongodb_config():
-    """Get MongoDB configuration"""
+    """Get MongoDB indexing configuration"""
     try:
-        # Get config from database
-        config = await mongodb_service.get_config()
+        # Get indexing config from database
+        config = await mongodb_service.get_indexing_config()
         return config
     except Exception as e:
-        logger.error(f"Error getting MongoDB config: {e}")
-        return {"error": f"Failed to get MongoDB config: {str(e)}"}
+        logger.error(f"Error getting MongoDB indexing config: {e}")
+        return {"error": f"Failed to get MongoDB indexing config: {str(e)}"}
 
 @app.post("/api/mongodb/config")
 async def set_mongodb_config(request: dict):
-    """Set MongoDB configuration"""
+    """Set MongoDB indexing configuration"""
     try:
         config = request.get("config", {})
-        result = await mongodb_service.set_config(config)
+        result = await mongodb_service.set_indexing_config(config)
         return result
     except Exception as e:
-        logger.error(f"Error setting MongoDB config: {e}")
-        return {"error": f"Failed to set MongoDB config: {str(e)}"}
+        logger.error(f"Error setting MongoDB indexing config: {e}")
+        return {"error": f"Failed to set MongoDB indexing config: {str(e)}"}
 
 @app.delete("/api/mongodb/config")
 async def delete_mongodb_config():
-    """Delete MongoDB configuration"""
+    """Delete MongoDB indexing configuration"""
     try:
-        result = await mongodb_service.delete_config()
+        result = await mongodb_service.delete_indexing_config()
         return result
     except Exception as e:
-        logger.error(f"Error deleting MongoDB config: {e}")
-        return {"error": f"Failed to delete MongoDB config: {str(e)}"}
+        logger.error(f"Error deleting MongoDB indexing config: {e}")
+        return {"error": f"Failed to delete MongoDB indexing config: {str(e)}"}
 
 @app.get("/api/documents/indexed")
 async def list_indexed_documents(

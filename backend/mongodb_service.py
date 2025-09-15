@@ -392,8 +392,8 @@ class MongoDBService:
             logger.error(f"Error getting sample documents: {e}")
             return []
     
-    async def get_config(self) -> Dict[str, Any]:
-        """Get MongoDB configuration from database"""
+    async def get_indexing_config(self) -> Dict[str, Any]:
+        """Get MongoDB indexing configuration"""
         try:
             # For now, return default config
             # In a real implementation, this would be stored in a database
@@ -406,11 +406,11 @@ class MongoDBService:
                 "updated_at": datetime.now().isoformat()
             }
         except Exception as e:
-            logger.error(f"Error getting MongoDB config: {e}")
-            return {"error": f"Failed to get config: {str(e)}"}
+            logger.error(f"Error getting MongoDB indexing config: {e}")
+            return {"error": f"Failed to get indexing config: {str(e)}"}
     
-    async def set_config(self, config: Dict[str, Any]) -> Dict[str, Any]:
-        """Set MongoDB configuration"""
+    async def set_indexing_config(self, config: Dict[str, Any]) -> Dict[str, Any]:
+        """Set MongoDB indexing configuration"""
         try:
             # Validate config
             validated_config = {
@@ -425,25 +425,25 @@ class MongoDBService:
             # For now, we'll just return success
             
             return {
-                "message": "MongoDB configuration updated successfully",
+                "message": "MongoDB indexing configuration updated successfully",
                 "config": validated_config
             }
         except Exception as e:
-            logger.error(f"Error setting MongoDB config: {e}")
-            return {"error": f"Failed to set config: {str(e)}"}
+            logger.error(f"Error setting MongoDB indexing config: {e}")
+            return {"error": f"Failed to set indexing config: {str(e)}"}
     
-    async def delete_config(self) -> Dict[str, Any]:
-        """Delete MongoDB configuration"""
+    async def delete_indexing_config(self) -> Dict[str, Any]:
+        """Delete MongoDB indexing configuration"""
         try:
             # In a real implementation, this would delete from database
             # For now, we'll just return success
             
             return {
-                "message": "MongoDB configuration deleted successfully"
+                "message": "MongoDB indexing configuration deleted successfully"
             }
         except Exception as e:
-            logger.error(f"Error deleting MongoDB config: {e}")
-            return {"error": f"Failed to delete config: {str(e)}"}
+            logger.error(f"Error deleting MongoDB indexing config: {e}")
+            return {"error": f"Failed to delete indexing config: {str(e)}"}
 
 # Global MongoDB service instance
 mongodb_service = MongoDBService()
