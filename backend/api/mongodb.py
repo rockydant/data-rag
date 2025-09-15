@@ -74,7 +74,7 @@ async def configure_mongodb(request: Dict[str, Any]):
         
         # Store in config database
         if CONFIG_DB_AVAILABLE:
-            await config_db.set_config("mongodb", config)
+            config_db.save_mongodb_config(config)
         
         # Test connection
         success = await mongodb_service.connect(connection_string, database_name)
@@ -97,7 +97,7 @@ async def get_mongodb_config():
     """Get current MongoDB configuration"""
     try:
         if CONFIG_DB_AVAILABLE:
-            config = await config_db.get_config("mongodb")
+            config = config_db.get_mongodb_config()
             if config:
                 return {
                     "success": True,
@@ -118,7 +118,7 @@ async def connect_mongodb():
     """Connect to MongoDB using saved configuration"""
     try:
         if CONFIG_DB_AVAILABLE:
-            config = await config_db.get_config("mongodb")
+            config = config_db.get_mongodb_config()
             if not config:
                 return {"error": "No MongoDB configuration found"}
             
@@ -415,7 +415,7 @@ async def delete_mongodb_config():
     """Delete MongoDB configuration"""
     try:
         if CONFIG_DB_AVAILABLE:
-            await config_db.delete_config("mongodb")
+            config_db.delete_mongodb_config()
             return {"success": True, "message": "MongoDB configuration deleted"}
         else:
             return {"error": "Configuration database not available"}
