@@ -82,7 +82,7 @@ interface IndexedDocumentsResponse {
             </div>
             <div class="ml-3">
               <p class="text-sm font-medium text-green-900">Sources</p>
-              <p class="text-2xl font-bold text-green-600">{{ statistics.by_source?.length || 0 }}</p>
+              <p class="text-2xl font-bold text-green-600">{{ statistics?.by_source?.length || 0 }}</p>
             </div>
           </div>
         </div>
@@ -96,7 +96,7 @@ interface IndexedDocumentsResponse {
             </div>
             <div class="ml-3">
               <p class="text-sm font-medium text-purple-900">File Types</p>
-              <p class="text-2xl font-bold text-purple-600">{{ statistics.by_file_type?.length || 0 }}</p>
+              <p class="text-2xl font-bold text-purple-600">{{ statistics?.by_file_type?.length || 0 }}</p>
             </div>
           </div>
         </div>
@@ -124,7 +124,7 @@ interface IndexedDocumentsResponse {
               class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
             >
               <option value="">All Sources</option>
-              <option *ngFor="let source of statistics?.by_source" [value]="source.key">
+              <option *ngFor="let source of statistics?.by_source || []" [value]="source.key">
                 {{ source.key }} ({{ source.doc_count }})
               </option>
             </select>
@@ -138,7 +138,7 @@ interface IndexedDocumentsResponse {
               class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
             >
               <option value="">All File Types</option>
-              <option *ngFor="let fileType of statistics?.by_file_type" [value]="fileType.key">
+              <option *ngFor="let fileType of statistics?.by_file_type || []" [value]="fileType.key">
                 {{ fileType.key.toUpperCase() }} ({{ fileType.doc_count }})
               </option>
             </select>
@@ -173,7 +173,7 @@ interface IndexedDocumentsResponse {
       <div *ngIf="!loading && !error" class="space-y-4">
         <!-- Results Summary -->
         <div class="flex items-center justify-between text-sm text-gray-600">
-          <span>Showing {{ documents.length }} of {{ totalCount }} documents</span>
+          <span>Showing {{ documents?.length || 0 }} of {{ totalCount }} documents</span>
           <div class="flex items-center space-x-2">
             <span>Items per page:</span>
             <select
@@ -191,7 +191,7 @@ interface IndexedDocumentsResponse {
         <!-- Documents Grid -->
         <div class="grid grid-cols-1 gap-4">
           <div
-            *ngFor="let doc of documents"
+            *ngFor="let doc of documents || []"
             class="bg-white border border-gray-200 rounded-lg p-4 hover:shadow-md transition-shadow"
           >
             <div class="flex items-start justify-between">
@@ -277,7 +277,7 @@ interface IndexedDocumentsResponse {
       </div>
 
       <!-- Empty State -->
-      <div *ngIf="!loading && !error && documents.length === 0" class="text-center py-12">
+      <div *ngIf="!loading && !error && (documents?.length || 0) === 0" class="text-center py-12">
         <div class="w-16 h-16 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-4">
           <svg class="w-8 h-8 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>

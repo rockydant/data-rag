@@ -150,21 +150,21 @@ async def startup_event():
         try:
             await langchain_service.initialize()
             logger.info("✅ LangChain service initialized")
-            except Exception as e:
+        except Exception as e:
             logger.error(f"❌ Failed to initialize LangChain service: {e}")
     
     if LANGGRAPH_AVAILABLE and langgraph_service:
         try:
             await langgraph_service.initialize()
             logger.info("✅ LangGraph service initialized")
-    except Exception as e:
+        except Exception as e:
             logger.error(f"❌ Failed to initialize LangGraph service: {e}")
     
     if CHAT_AVAILABLE and chat_service:
         try:
             await chat_service.initialize()
             logger.info("✅ Chat service initialized")
-    except Exception as e:
+        except Exception as e:
             logger.error(f"❌ Failed to initialize Chat service: {e}")
     
     logger.info("🎉 RAG Backend API startup complete!")
@@ -180,14 +180,14 @@ async def shutdown_event():
         try:
             await langchain_service.cleanup()
             logger.info("✅ LangChain service cleaned up")
-    except Exception as e:
+        except Exception as e:
             logger.error(f"❌ Failed to cleanup LangChain service: {e}")
     
     if LANGGRAPH_AVAILABLE and langgraph_service:
         try:
             await langgraph_service.cleanup()
             logger.info("✅ LangGraph service cleaned up")
-    except Exception as e:
+        except Exception as e:
             logger.error(f"❌ Failed to cleanup LangGraph service: {e}")
     
     logger.info("👋 RAG Backend API shutdown complete!")
