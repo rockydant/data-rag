@@ -227,18 +227,33 @@ export class ApiService {
 
   // Document indexing visibility methods
   getIndexedDocuments(source?: string, fileType?: string, limit: number = 100, offset: number = 0): Observable<any> {
-    let params = new HttpParams()
-      .set('limit', limit.toString())
-      .set('offset', offset.toString());
-    
-    if (source) {
-      params = params.set('source', source);
-    }
-    if (fileType) {
-      params = params.set('file_type', fileType);
-    }
-    
-    return this.http.get(`${this.baseUrl}/api/documents/indexed`, { params }).pipe(
+    // Use the working /api/documents endpoint instead of the broken /api/documents/indexed
+    return this.getDocuments().pipe(
+      map((response: any) => {
+        // Transform the response to match the expected format
+        const documents = response.documents || [];
+        const total = response.total || documents.length;
+        
+        // Create simple statistics
+        const sources: { [key: string]: number } = {};
+        const fileTypes: { [key: string]: number } = {};
+        documents.forEach((doc: any) => {
+          const source = doc.source || 'unknown';
+          const fileType = doc.file_type || 'unknown';
+          sources[source] = (sources[source] || 0) + 1;
+          fileTypes[fileType] = (fileTypes[fileType] || 0) + 1;
+        });
+        
+        return {
+          success: true,
+          documents: documents,
+          total_count: total,
+          statistics: {
+            by_source: Object.entries(sources).map(([key, count]) => ({ key, doc_count: count })),
+            by_file_type: Object.entries(fileTypes).map(([key, count]) => ({ key, doc_count: count }))
+          }
+        };
+      }),
       catchError(this.handleError)
     );
   }

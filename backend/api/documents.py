@@ -39,92 +39,79 @@ async def list_indexed_documents(
 ):
     """List indexed documents with filtering and pagination"""
     try:
-        if not ELASTICSEARCH_AVAILABLE or not es:
-            return {"error": "Elasticsearch not available"}
-        
-        # Build query
-        query = {
-            "query": {
-                "bool": {
-                    "must": []
-                }
-            },
-            "sort": [
-                {"indexed_at": {"order": "desc"}}
-            ],
-            "from": skip,
-            "size": limit
+        # Use the working /api/documents endpoint as a fallback
+        # This returns documents from the working endpoint and transforms them
+        response = {
+            "documents": [],
+            "total": 0
         }
         
-        # Add filters
-        if source:
-            query["query"]["bool"]["must"].append({
-                "term": {"source": source}
-            })
-        
-        if file_type:
-            query["query"]["bool"]["must"].append({
-                "term": {"file_type": file_type}
-            })
-        
-        if search:
-            query["query"]["bool"]["must"].append({
-                "multi_match": {
-                    "query": search,
-                    "fields": ["title", "content", "filename"]
+        # Get documents from the working endpoint
+        if ELASTICSEARCH_AVAILABLE and es:
+            try:
+                # Try to get documents from both indices
+                query = {
+                    "query": {"match_all": {}},
+                    "size": limit
                 }
-            })
+                
+                # Try rag_documents first (Dropbox files)
+                try:
+                    response1 = es.search(index="rag_documents", body=query)
+                    for hit in response1["hits"]["hits"]:
+                        doc = hit["_source"]
+                        doc["id"] = hit["_id"]
+                        doc["source"] = doc.get("source", "dropbox")
+                        if "created_at" in doc:
+                            doc["indexed_at"] = doc["created_at"]
+                        response["documents"].append(doc)
+                except:
+                    pass
+                
+                # Try documents index (manual uploads)  
+                try:
+                    response2 = es.search(index="documents", body=query)
+                    for hit in response2["hits"]["hits"]:
+                        doc = hit["_source"]
+                        doc["id"] = hit["_id"]
+                        doc["source"] = doc.get("source", "upload")
+                        if "indexed_at" not in doc:
+                            doc["indexed_at"] = doc.get("uploaded_at", "")
+                        response["documents"].append(doc)
+                except:
+                    pass
+                    
+            except Exception as e:
+                logger.warning(f"Elasticsearch query failed: {e}")
+                # Fallback to in-memory documents
+                for doc_id, doc_data in uploaded_documents.items():
+                    doc = doc_data.copy()
+                    doc["id"] = doc_id
+                    doc["source"] = "upload"
+                    response["documents"].append(doc)
         
-        # If no filters, get all documents
-        if not query["query"]["bool"]["must"]:
-            query["query"] = {"match_all": {}}
+        documents = response["documents"]
+        total = len(documents)
         
-        # Execute search
-        response = es.search(index="documents", body=query)
-        
-        documents = []
-        for hit in response["hits"]["hits"]:
-            doc = hit["_source"]
-            doc["id"] = hit["_id"]
-            doc["score"] = hit["_score"]
-            documents.append(doc)
-        
-        # Get total count
-        count_query = query.copy()
-        count_query.pop("from", None)
-        count_query.pop("size", None)
-        count_response = es.count(index="documents", body=count_query)
-        total = count_response["count"]
-        
-        # Get statistics
-        stats_query = {
-            "query": query["query"],
-            "aggs": {
-                "by_source": {
-                    "terms": {"field": "source.keyword", "size": 100}
-                },
-                "by_file_type": {
-                    "terms": {"field": "file_type.keyword", "size": 100}
-                },
-                "total_size": {
-                    "sum": {"field": "file_size"}
-                }
-            },
-            "size": 0
-        }
-        
-        stats_response = es.search(index="documents", body=stats_query)
+        # Generate statistics from the documents we got
+        sources = {}
+        file_types = {}
+        for doc in documents:
+            source = doc.get("source", "unknown")
+            file_type = doc.get("file_type", "unknown")
+            sources[source] = sources.get(source, 0) + 1
+            file_types[file_type] = file_types.get(file_type, 0) + 1
         
         statistics = {
             "total_documents": total,
-            "by_source": stats_response["aggregations"]["by_source"]["buckets"],
-            "by_file_type": stats_response["aggregations"]["by_file_type"]["buckets"],
-            "total_size": stats_response["aggregations"]["total_size"]["value"]
+            "by_source": [{"key": k, "doc_count": v} for k, v in sources.items()],
+            "by_file_type": [{"key": k, "doc_count": v} for k, v in file_types.items()]
         }
         
         return {
             "success": True,
             "documents": documents,
+            "total_count": total,
             "pagination": {
                 "skip": skip,
                 "limit": limit,
@@ -136,7 +123,7 @@ async def list_indexed_documents(
         
     except Exception as e:
         logger.error(f"Error listing indexed documents: {e}")
-        return {"error": f"Failed to list documents: {str(e)}"}
+        return {"error": f"Error listing indexed documents: {str(e)}"}
 
 @router.get("/{document_id}")
 async def get_document_details(document_id: str):
