@@ -167,6 +167,37 @@ interface CleanupResult {
           </div>
         </div>
 
+        <!-- Docker Cleanup Instructions -->
+        <div class="bg-blue-50 border border-blue-200 rounded-xl p-6">
+          <div class="flex items-center space-x-3 mb-4">
+            <div class="w-8 h-8 bg-blue-100 rounded-lg flex items-center justify-center">
+              <svg class="w-5 h-5 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+              </svg>
+            </div>
+            <h3 class="text-lg font-semibold text-blue-900">🐳 Docker Cleanup Instructions</h3>
+          </div>
+          <p class="text-blue-700 mb-4">
+            For comprehensive Docker cleanup (images, containers, volumes), run this command in your terminal:
+          </p>
+          <div class="bg-blue-100 border border-blue-300 rounded-lg p-4 mb-4">
+            <code class="text-blue-800 font-mono text-sm">docker system prune -af --volumes</code>
+            <button 
+              (click)="copyToClipboard('docker system prune -af --volumes')"
+              class="ml-3 px-3 py-1 bg-blue-600 text-white text-xs rounded hover:bg-blue-700 transition-colors">
+              Copy
+            </button>
+          </div>
+          <div class="text-sm text-blue-600">
+            <p class="mb-2"><strong>What this command does:</strong></p>
+            <ul class="list-disc list-inside space-y-1">
+              <li>Removes all unused containers, networks, images, and build cache</li>
+              <li>Removes all unused volumes (use with caution if you have important data)</li>
+              <li>Can free up several GB of disk space</li>
+            </ul>
+          </div>
+        </div>
+
         <!-- Information Panel -->
         <div class="bg-gray-50 border border-gray-200 rounded-xl p-6">
           <h3 class="text-lg font-semibold text-gray-900 mb-4">ℹ️ What gets cleaned up?</h3>
@@ -217,6 +248,15 @@ export class SystemCleanupComponent implements OnInit {
 
   hasDockerUnavailableError(): boolean {
     return this.cleanupResult?.errors?.some(e => e.includes('Docker not available')) || false;
+  }
+
+  copyToClipboard(text: string): void {
+    navigator.clipboard.writeText(text).then(() => {
+      // You could add a toast notification here
+      console.log('Command copied to clipboard:', text);
+    }).catch(err => {
+      console.error('Failed to copy to clipboard:', err);
+    });
   }
 
   async performCleanup() {

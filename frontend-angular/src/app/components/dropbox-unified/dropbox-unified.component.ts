@@ -298,7 +298,7 @@ import { Subscription } from 'rxjs';
           
           <!-- File Type Info -->
           <div class="text-xs text-blue-600 bg-blue-100 rounded px-2 py-1 inline-block">
-            📄 Processing: PDF, DOCX, TXT, MD, HTML, CSV, JSON, XML files only
+            📄 Processing: Documents (PDF, DOCX, DOC, TXT, MD, HTML, RTF), Spreadsheets (CSV, XLSX, XLS), Data (JSON, XML, YAML), Code (PY, JS, TS, CSS, SQL, JAVA, PHP, GO, etc.) - 40+ file types supported
           </div>
         </div>
 
@@ -657,10 +657,13 @@ export class DropboxUnifiedComponent implements OnInit, OnDestroy {
         Math.floor(Math.random() * 10000)
       ).toPromise();
 
-      if (result.success) {
-        this.indexingStatus = 'Batch indexing initiated successfully';
+      if (result.message) {
+        this.indexingStatus = result.message;
+        this.indexedFilesCount = result.indexed_files || 0;
+        this.indexingProgress = 100;
+        this.isIndexing = false;
       } else {
-        this.error = result.message || 'Failed to start batch indexing';
+        this.error = result.error || 'Failed to start batch indexing';
         this.isIndexing = false;
       }
     } catch (error) {

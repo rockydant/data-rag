@@ -414,7 +414,12 @@ class DropboxService:
             if "error" in files_result:
                 return files_result
 
-            files = files_result[:max_files]  # Limit number of files
+            # Filter for supported file types only
+            supported_types = ["pdf", "docx", "doc", "txt", "md", "html", "htm", "csv", "xlsx", "xls", "json", "xml", "yaml", "yml", "rtf", "py", "js", "ts", "css", "scss", "sql", "sh", "bash", "cpp", "c", "java", "php", "rb", "go", "rs", "swift", "kt", "scala", "r", "m"]
+            
+            supported_files = [f for f in files_result if f.get("file_type", "").lower() in supported_types]
+            files = supported_files[:max_files]  # Limit number of files
+            
             indexed_files = []
             errors = []
 
@@ -428,6 +433,11 @@ class DropboxService:
 
                     # Extract text content
                     text_content = await self.extract_text_content(file_data)
+                    
+                    # Skip files that couldn't be processed
+                    if not text_content or text_content.startswith("[Binary file:") or text_content.startswith("[Error extracting"):
+                        errors.append(f"Skipped {file_info['name']}: {text_content}")
+                        continue
                     
                     # Prepare for indexing
                     indexed_file = {
@@ -450,8 +460,9 @@ class DropboxService:
                     errors.append(f"Error processing {file_info['name']}: {str(e)}")
 
             return {
-                "total_files": len(files),
-                "indexed_files": len(indexed_files),
+                "total_files": len(files_result),
+                "supported_files": len(supported_files),
+                "processed_files": len(indexed_files),
                 "errors": errors,
                 "files": indexed_files,
                 "scan_timestamp": datetime.now().isoformat()
@@ -823,54 +834,39 @@ class DropboxService:
     async def _process_single_file_by_path(self, file_path: str) -> Dict[str, Any]:
         """Process a single file by its path"""
         try:
-            # Download file content
-            file_content = await self.download_file_content(file_path)
-            if not file_content:
+            # Download file using existing method
+            file_data = await self.download_file(file_path)
+            if "error" in file_data:
+                print(f"Failed to download {file_path}: {file_data['error']}")
                 return None
             
             file_name = os.path.basename(file_path)
             
-            # Use the new file processor
-            if not file_processor.is_supported(file_name):
-                print(f"Unsupported file type: {file_name}")
+            # Extract text content using existing method
+            text_content = await self.extract_text_content(file_data)
+            
+            if not text_content or text_content.startswith("[Binary file:") or text_content.startswith("[Error extracting"):
+                print(f"Failed to extract content from {file_name}: {text_content}")
                 return None
-            
-            # Process file with the enhanced processor
-            process_result = file_processor.process_file(file_name, file_content)
-            
-            if not process_result.get("success", False):
-                print(f"Failed to process {file_name}: {process_result.get('error', 'Unknown error')}")
-                return None
-            
-            text_content = process_result.get("text", "")
             
             # Create file data structure
-            file_data = {
+            processed_file_data = {
                 "id": hashlib.md5(file_path.encode()).hexdigest(),
                 "name": file_name,
                 "path": file_path,
                 "content": text_content,
-                "file_type": file_processor.get_file_type(file_name),
-                "size": len(file_content),
-                "modified": datetime.now().isoformat(),
-                "content_hash": hashlib.md5(file_content).hexdigest(),
+                "file_type": file_data.get("file_type", ""),
+                "size": file_data.get("size", 0),
+                "modified": file_data.get("modified", datetime.now().isoformat()),
+                "content_hash": file_data.get("content_hash", ""),
                 "word_count": len(text_content.split()) if text_content else 0,
                 "indexed_at": datetime.now().isoformat(),
                 "processing_metadata": {
-                    "processor": "enhanced_file_processor",
-                    "language": process_result.get("language"),
-                    "encoding": process_result.get("encoding"),
-                    "confidence": process_result.get("confidence"),
-                    "page_count": process_result.get("page_count"),
-                    "line_count": process_result.get("line_count"),
-                    "ocr_success": process_result.get("ocr_success"),
-                    "rows": process_result.get("rows"),
-                    "columns": process_result.get("columns"),
-                    "sheets": process_result.get("sheets")
+                    "processor": "dropbox_extractor"
                 }
             }
             
-            return file_data
+            return processed_file_data
             
         except Exception as e:
             print(f"Error processing file {file_path}: {str(e)}")
