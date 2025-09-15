@@ -434,6 +434,15 @@ export class MongoDBIntegrationComponent implements OnInit {
     return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
   }
 
+  formatPercentage(percentage: number): string {
+    // Format percentage to show 1 decimal place, but show 0 decimal places if it's a whole number
+    if (percentage % 1 === 0) {
+      return percentage.toFixed(0) + '%';
+    } else {
+      return percentage.toFixed(1) + '%';
+    }
+  }
+
   closeSampleDocuments() {
     this.showSampleDocuments = false;
     this.sampleDocuments = [];
