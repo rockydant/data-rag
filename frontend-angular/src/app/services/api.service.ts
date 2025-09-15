@@ -56,7 +56,7 @@ export class ApiService {
         const status = {
           backend: response.status === 'healthy',
           litellm: response.services?.chat === 'healthy',
-          elasticsearch: response.services?.elasticsearch === 'healthy',
+          elasticsearch: response.services?.elasticsearch === 'green' || response.services?.elasticsearch === 'healthy',
           database: response.services?.config_db === 'healthy',
           langchain: response.services?.langchain === 'healthy',
           langgraph: response.services?.langgraph === 'healthy',

@@ -175,11 +175,11 @@ interface IndexedDocumentsResponse {
         <div class="flex items-center justify-between text-sm text-gray-600">
           <span>Showing {{ documents?.length || 0 }} of {{ totalCount }} documents</span>
           <div class="flex items-center space-x-2">
-            <span>Items per page:</span>
+            <span class="text-sm text-gray-600">Items per page:</span>
             <select
               [(ngModel)]="pageSize"
               (change)="onPageSizeChange()"
-              class="px-2 py-1 border border-gray-300 rounded text-sm"
+              class="px-2 py-1 border border-gray-300 rounded text-sm bg-white focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500"
             >
               <option value="25">25</option>
               <option value="50">50</option>
@@ -312,6 +312,7 @@ export class IndexedDocumentsComponent implements OnInit, OnDestroy {
   constructor(private apiService: ApiService) {}
 
   ngOnInit(): void {
+    console.log('IndexedDocumentsComponent initialized with pageSize:', this.pageSize);
     this.loadDocuments();
     
     // Debounce search input
@@ -340,6 +341,7 @@ export class IndexedDocumentsComponent implements OnInit, OnDestroy {
   }
 
   onPageSizeChange(): void {
+    console.log('Page size changed to:', this.pageSize);
     this.currentPage = 1;
     this.loadDocuments();
   }
