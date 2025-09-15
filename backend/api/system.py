@@ -107,6 +107,7 @@ async def health_check():
 async def system_cleanup():
     """Clean up system resources including Docker images and temporary files"""
     cleanup_results = {
+        "success": False,
         "docker_cleanup": False,
         "temp_files_cleanup": False,
         "log_cleanup": False,
@@ -128,8 +129,8 @@ async def system_cleanup():
                 logger.warning("⚠️ Docker is not available")
         except Exception as e:
             docker_available = False
-            logger.warning(f"⚠️ Docker check failed: {e}")
-            cleanup_results["errors"].append(f"Docker check failed: {str(e)}")
+            logger.info("ℹ️ Docker CLI not available in container (expected behavior)")
+            # Don't add this as an error since it's expected in containerized environments
         
         # 1. Docker cleanup
         if docker_available:
@@ -222,7 +223,10 @@ async def system_cleanup():
             cleaned_items.append("log files")
         
         if cleaned_items:
+            cleanup_results["success"] = True
             cleanup_results["message"] = f"System cleanup completed. Cleaned: {', '.join(cleaned_items)}"
+            if not docker_available:
+                cleanup_results["message"] += " (Docker cleanup not available in containerized environment)"
         else:
             cleanup_results["message"] = "System cleanup completed with some issues. Check errors for details."
         
