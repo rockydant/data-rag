@@ -320,6 +320,24 @@ class ConfigDatabase:
                 self.connection.rollback()
             return False
     
+    def delete_dropbox_config(self) -> bool:
+        """Delete Dropbox configuration"""
+        if not self.connection:
+            return False
+        
+        try:
+            cursor = self.connection.cursor()
+            cursor.execute("DELETE FROM dropbox_config")
+            self.connection.commit()
+            print("✅ Dropbox configuration deleted")
+            return True
+            
+        except Exception as e:
+            print(f"❌ Failed to delete Dropbox config: {e}")
+            if self.connection:
+                self.connection.rollback()
+            return False
+    
     def close(self):
         """Close database connection"""
         if self.connection:

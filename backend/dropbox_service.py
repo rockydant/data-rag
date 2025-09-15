@@ -872,4 +872,55 @@ class DropboxService:
             print(f"Error processing file {file_path}: {str(e)}")
             return None
 
+    async def get_config(self) -> Dict[str, Any]:
+        """Get Dropbox configuration from database"""
+        try:
+            config = config_db.get_dropbox_config()
+            if config:
+                # Don't return sensitive tokens in config
+                safe_config = {
+                    "app_key": config.get("app_key", ""),
+                    "app_secret": config.get("app_secret", ""),
+                    "redirect_uri": config.get("redirect_uri", "http://localhost:8081/api/dropbox/callback"),
+                    "configured": bool(config.get("app_key") and config.get("app_secret")),
+                    "connected": bool(config.get("access_token"))
+                }
+                return safe_config
+            else:
+                return {
+                    "app_key": "",
+                    "app_secret": "",
+                    "redirect_uri": "http://localhost:8081/api/dropbox/callback",
+                    "configured": False,
+                    "connected": False
+                }
+        except Exception as e:
+            print(f"Error getting Dropbox config: {e}")
+            return {
+                "app_key": "",
+                "app_secret": "",
+                "redirect_uri": "http://localhost:8081/api/dropbox/callback",
+                "configured": False,
+                "connected": False
+            }
+
+    async def save_config(self, config: Dict[str, Any]) -> bool:
+        """Save Dropbox configuration to database"""
+        try:
+            # Save configuration to database
+            config_db.save_dropbox_config(config)
+            return True
+        except Exception as e:
+            print(f"Error saving Dropbox config: {e}")
+            return False
+
+    async def delete_config(self) -> bool:
+        """Delete Dropbox configuration from database"""
+        try:
+            config_db.delete_dropbox_config()
+            return True
+        except Exception as e:
+            print(f"Error deleting Dropbox config: {e}")
+            return False
+
 dropbox_service = DropboxService()

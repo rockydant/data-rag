@@ -50,14 +50,14 @@ export class ApiService {
 
   // System status
   getSystemStatus(): Observable<SystemStatus> {
-    return this.http.get<any>(`${this.baseUrl}/health`).pipe(
+    return this.http.get<any>(`${this.baseUrl}/api/system/health`).pipe(
       map(response => {
         console.log('Health response:', response);
         const status = {
           backend: response.status === 'healthy',
-          litellm: response.services?.llm === 'healthy',
+          litellm: response.services?.chat === 'healthy',
           elasticsearch: response.services?.elasticsearch === 'healthy',
-          database: response.services?.database === 'healthy',
+          database: response.services?.config_db === 'healthy',
           langchain: response.services?.langchain === 'healthy',
           langgraph: response.services?.langgraph === 'healthy',
           internetSearch: response.services?.internet_search === 'healthy',
