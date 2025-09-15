@@ -234,11 +234,16 @@ export class LangGraphWorkflowsComponent implements OnInit {
   loadWorkflows(): void {
     this.apiService.getLangGraphWorkflows().subscribe({
       next: (response) => {
-        if (response.workflows) {
-          this.availableWorkflows = Object.entries(response.workflows).map(([key, value]) => ({
-            key,
-            value: value as Workflow
+        console.log('LangGraph workflows response:', response);
+        if (response.workflows && response.workflows.workflows) {
+          // Backend returns response.workflows.workflows as an array
+          this.availableWorkflows = response.workflows.workflows.map((workflow: any) => ({
+            key: workflow.type,
+            value: workflow as Workflow
           }));
+          console.log('Processed workflows:', this.availableWorkflows);
+        } else {
+          console.log('No workflows found in response:', response);
         }
       },
       error: (error) => {

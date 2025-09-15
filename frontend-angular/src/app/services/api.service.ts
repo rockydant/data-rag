@@ -294,26 +294,6 @@ export class ApiService {
     return throwError(() => new Error(errorMessage));
   }
 
-  // LangGraph Workflow Methods
-  getLangGraphStatus() {
-    return this.http.get<any>(`${this.baseUrl}/api/langgraph/status`);
-  }
-
-  getLangGraphWorkflows() {
-    return this.http.get<any>(`${this.baseUrl}/api/langgraph/workflows`);
-  }
-
-  executeLangGraphWorkflow(request: any) {
-    return this.http.post<any>(`${this.baseUrl}/api/langgraph/workflow/execute`, request);
-  }
-
-  getWorkflowStatus(threadId: string) {
-    return this.http.get<any>(`${this.baseUrl}/api/langgraph/workflow/status/${threadId}`);
-  }
-
-  addWorkflowFeedback(threadId: string, feedback: string) {
-    return this.http.post<any>(`${this.baseUrl}/api/langgraph/workflow/feedback/${threadId}`, { feedback });
-  }
 
   // MongoDB Integration Methods
   testMongoDBConnection(connectionString: string): Observable<any> {
@@ -403,6 +383,31 @@ export class ApiService {
 
   deleteMongoDBConfiguration(): Observable<any> {
     return this.http.delete<any>(`${this.baseUrl}/api/mongodb/indexing-config`).pipe(
+      catchError(this.handleError)
+    );
+  }
+
+  // LangGraph Workflow Methods
+  getLangGraphWorkflows(): Observable<any> {
+    return this.http.get<any>(`${this.baseUrl}/api/langgraph/workflows`).pipe(
+      catchError(this.handleError)
+    );
+  }
+
+  getLangGraphStatus(): Observable<any> {
+    return this.http.get<any>(`${this.baseUrl}/api/langgraph/status`).pipe(
+      catchError(this.handleError)
+    );
+  }
+
+  executeLangGraphWorkflow(request: any): Observable<any> {
+    return this.http.post<any>(`${this.baseUrl}/api/langgraph/workflow/execute`, request).pipe(
+      catchError(this.handleError)
+    );
+  }
+
+  getLangGraphWorkflowStatus(threadId: string): Observable<any> {
+    return this.http.get<any>(`${this.baseUrl}/api/langgraph/workflow/status/${threadId}`).pipe(
       catchError(this.handleError)
     );
   }

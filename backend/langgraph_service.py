@@ -593,5 +593,112 @@ class LangGraphWorkflowService:
                 "error": str(e)
             }
 
+    async def get_status(self) -> Dict[str, Any]:
+        """Get LangGraph service status"""
+        try:
+            return {
+                "service": "LangGraph Workflows",
+                "status": "available",
+                "initialized": True,
+                "workflows_count": len(self.workflows),
+                "workflow_types": list(self.workflows.keys()),
+                "features": [
+                    "Multi-step workflows",
+                    "Human-in-the-loop",
+                    "State management",
+                    "Workflow execution",
+                    "Progress tracking"
+                ]
+            }
+        except Exception as e:
+            return {
+                "service": "LangGraph Workflows",
+                "status": "error",
+                "error": str(e)
+            }
+
+    async def list_workflows(self) -> Dict[str, Any]:
+        """List available workflow types"""
+        try:
+            workflow_list = []
+            for workflow_type, workflow in self.workflows.items():
+                workflow_data = self._get_workflow_metadata(workflow_type)
+                workflow_list.append(workflow_data)
+            
+            return {
+                "workflows": workflow_list,
+                "total": len(workflow_list)
+            }
+        except Exception as e:
+            return {
+                "error": str(e),
+                "workflows": [],
+                "total": 0
+            }
+
+    def _get_workflow_description(self, workflow_type: WorkflowType) -> str:
+        """Get description for a workflow type"""
+        descriptions = {
+            WorkflowType.SIMPLE_QA: "Simple question-answering workflow for basic queries",
+            WorkflowType.RESEARCH: "Research workflow with planning, search, and synthesis",
+            WorkflowType.DOCUMENT_ANALYSIS: "Document analysis workflow with content extraction and analysis",
+            WorkflowType.MULTI_SOURCE_INTELLIGENCE: "Multi-source workflow combining local, Dropbox, and web search",
+            WorkflowType.CONVERSATIONAL: "Conversational workflow for interactive dialogue"
+        }
+        return descriptions.get(workflow_type, "Advanced AI workflow")
+
+    def _get_workflow_metadata(self, workflow_type: WorkflowType) -> Dict[str, Any]:
+        """Get complete workflow metadata for frontend display"""
+        metadata = {
+            WorkflowType.SIMPLE_QA: {
+                "type": "simple_qa",
+                "name": "Simple QA",
+                "description": "Simple question-answering workflow for basic queries",
+                "use_case": "Quick answers to straightforward questions using your indexed documents",
+                "features": ["Fast response", "Document search", "Simple synthesis"],
+                "available": True
+            },
+            WorkflowType.RESEARCH: {
+                "type": "research",
+                "name": "Research",
+                "description": "Research workflow with planning, search, and synthesis",
+                "use_case": "Comprehensive research on topics using multiple sources and analysis",
+                "features": ["Research planning", "Multi-source search", "Synthesis", "Human review"],
+                "available": True
+            },
+            WorkflowType.DOCUMENT_ANALYSIS: {
+                "type": "document_analysis",
+                "name": "Document Analysis",
+                "description": "Document analysis workflow with content extraction and analysis",
+                "use_case": "Deep analysis of documents with structure extraction and summarization",
+                "features": ["Content extraction", "Structure analysis", "Related documents", "Summary generation"],
+                "available": True
+            },
+            WorkflowType.MULTI_SOURCE_INTELLIGENCE: {
+                "type": "multi_source_intelligence",
+                "name": "Multi-Source Intelligence",
+                "description": "Multi-source workflow combining local, Dropbox, and web search",
+                "use_case": "Intelligence gathering from multiple sources including local docs, Dropbox, and web",
+                "features": ["Local search", "Dropbox integration", "Web search", "Source comparison", "Intelligence synthesis"],
+                "available": True
+            },
+            WorkflowType.CONVERSATIONAL: {
+                "type": "conversational",
+                "name": "Conversational",
+                "description": "Conversational workflow for interactive dialogue",
+                "use_case": "Interactive conversations with context awareness and memory",
+                "features": ["Context awareness", "Memory retention", "Interactive dialogue", "Follow-up questions"],
+                "available": True
+            }
+        }
+        return metadata.get(workflow_type, {
+            "type": workflow_type.value,
+            "name": workflow_type.value.replace("_", " ").title(),
+            "description": "Advanced AI workflow",
+            "use_case": "Multi-step AI processing workflow",
+            "features": ["AI processing", "Workflow orchestration"],
+            "available": True
+        })
+
 # Create service instance
 langgraph_service = LangGraphWorkflowService()
