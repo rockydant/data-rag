@@ -87,7 +87,7 @@ except ImportError as e:
 # Import Elasticsearch
 try:
     from elasticsearch import Elasticsearch
-    es = Elasticsearch([{"host": "elasticsearch", "port": 9200}])
+    es = Elasticsearch([{"host": "elasticsearch", "port": 9200, "scheme": "http"}])
     ELASTICSEARCH_AVAILABLE = True
     print("✅ Elasticsearch connection established")
 except Exception as e:

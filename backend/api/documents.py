@@ -25,8 +25,9 @@ ELASTICSEARCH_AVAILABLE = True
 
 # Elasticsearch connection
 try:
-    es = Elasticsearch([{"host": "elasticsearch", "port": 9200}])
-except Exception:
+    es = Elasticsearch([{"host": "elasticsearch", "port": 9200, "scheme": "http"}])
+except Exception as e:
+    logger.warning(f"Elasticsearch connection failed: {e}")
     es = None
 
 @router.get("/indexed")
@@ -320,12 +321,53 @@ async def upload_file(file: UploadFile = File(...)):
 
 @router.get("")
 async def list_documents():
-    """List all uploaded documents"""
+    """List all documents from Elasticsearch"""
     try:
+        documents = []
+        
+        if ELASTICSEARCH_AVAILABLE and es:
+            try:
+                # Query both indices for all documents
+                query = {
+                    "query": {"match_all": {}},
+                    "size": 1000  # Get more documents
+                }
+                
+                # Get documents from rag_documents index (Dropbox files)
+                try:
+                    response1 = es.search(index="rag_documents", body=query)
+                    for hit in response1["hits"]["hits"]:
+                        doc = hit["_source"]
+                        doc["id"] = hit["_id"]
+                        doc["source"] = doc.get("source", "dropbox")
+                        if "created_at" in doc:
+                            doc["indexed_at"] = doc["created_at"]
+                        documents.append(doc)
+                except Exception as e:
+                    logger.warning(f"Error querying rag_documents: {e}")
+                
+                # Get documents from documents index (MongoDB files)
+                try:
+                    response2 = es.search(index="documents", body=query)
+                    for hit in response2["hits"]["hits"]:
+                        doc = hit["_source"]
+                        doc["id"] = hit["_id"]
+                        doc["source"] = doc.get("source", "mongodb")
+                        if "indexed_at" not in doc:
+                            doc["indexed_at"] = doc.get("modified", "")
+                        documents.append(doc)
+                except Exception as e:
+                    logger.warning(f"Error querying documents: {e}")
+                    
+            except Exception as e:
+                logger.warning(f"Elasticsearch query failed: {e}")
+                # Fallback to in-memory documents
+                documents = uploaded_documents
+        
         return {
             "success": True,
-            "documents": uploaded_documents,
-            "count": len(uploaded_documents)
+            "documents": documents,
+            "count": len(documents)
         }
     except Exception as e:
         logger.error(f"Error listing documents: {e}")

@@ -28,7 +28,7 @@ ELASTICSEARCH_AVAILABLE = True
 
 # Elasticsearch connection
 try:
-    es = Elasticsearch([{"host": "elasticsearch", "port": 9200}])
+    es = Elasticsearch([{"host": "elasticsearch", "port": 9200, "scheme": "http"}])
 except Exception:
     es = None
 
