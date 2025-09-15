@@ -114,6 +114,7 @@ A complete internal RAG (Retrieval Augmented Generation) stack with a profession
 - ✅ **Dropbox Panel Unification**: Merged configuration and operational features
 - ✅ **API Response Fixes**: Corrected frontend-backend response structure mismatches
 - ✅ **Enhanced Error Handling**: Better debugging and user feedback
+- ✅ **MongoDB Configuration**: Configurable indexing limits and batch processing settings
 
 ## 🎯 Key Features
 
@@ -159,6 +160,18 @@ A complete internal RAG (Retrieval Augmented Generation) stack with a profession
 - **Content Extraction**: Support for 40+ file types including PDF, DOCX, XLSX, TXT, MD, CSV, JSON, XML, HTML, images, and code files
 - **Real-time Status**: Monitor connection and indexing status
 - **Selective Indexing**: Choose which files to index for search
+
+### **🗄️ MongoDB Integration Features (Active)**
+- **Database Connectivity**: Connect to MongoDB clusters with connection string authentication
+- **Database Switching**: Dynamically switch between different MongoDB databases
+- **Collection Management**: View and manage MongoDB collections with document counts and sizes
+- **Configurable Indexing**: Set custom limits for document indexing (1-10,000 documents per collection)
+- **Batch Processing**: Configure batch sizes for optimal performance (1-1,000 documents per batch)
+- **Auto-indexing**: Option to automatically index new collections when detected
+- **Timeout Management**: Set maximum indexing time limits (60-3,600 seconds)
+- **Real-time Progress**: Live progress tracking during collection indexing
+- **Status Monitoring**: Track indexing status and completion for each collection
+- **LangChain Integration**: MongoDB documents indexed to both Elasticsearch and ChromaDB for hybrid search
 
 ### **🌐 Internet Search Features (Active)**
 - **Multi-Engine Search**: DuckDuckGo and Google search integration
@@ -480,6 +493,9 @@ curl -X POST http://localhost:11434/api/generate \
 - `POST /api/mongodb/switch-database` - Switch to a different MongoDB database
 - `POST /api/mongodb/index-collection` - Index a MongoDB collection for search
 - `GET /api/mongodb/collections/indexing-status` - Get indexing status of collections
+- `GET /api/mongodb/indexing-config` - Get MongoDB indexing configuration
+- `POST /api/mongodb/indexing-config` - Set MongoDB indexing configuration
+- `DELETE /api/mongodb/indexing-config` - Reset MongoDB indexing configuration to defaults
 
 #### **LangChain Endpoints**
 - `GET /api/langchain/status` - Get LangChain service status

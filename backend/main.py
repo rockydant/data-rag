@@ -1851,8 +1851,8 @@ async def get_collections_indexing_status():
     except Exception as e:
         return {"error": f"Error getting indexing status: {str(e)}"}
 
-@app.get("/api/mongodb/config")
-async def get_mongodb_config():
+@app.get("/api/mongodb/indexing-config")
+async def get_mongodb_indexing_config():
     """Get MongoDB indexing configuration"""
     try:
         # Get indexing config from database
@@ -1862,8 +1862,8 @@ async def get_mongodb_config():
         logger.error(f"Error getting MongoDB indexing config: {e}")
         return {"error": f"Failed to get MongoDB indexing config: {str(e)}"}
 
-@app.post("/api/mongodb/config")
-async def set_mongodb_config(request: dict):
+@app.post("/api/mongodb/indexing-config")
+async def set_mongodb_indexing_config(request: dict):
     """Set MongoDB indexing configuration"""
     try:
         config = request.get("config", {})
@@ -1873,8 +1873,8 @@ async def set_mongodb_config(request: dict):
         logger.error(f"Error setting MongoDB indexing config: {e}")
         return {"error": f"Failed to set MongoDB indexing config: {str(e)}"}
 
-@app.delete("/api/mongodb/config")
-async def delete_mongodb_config():
+@app.delete("/api/mongodb/indexing-config")
+async def delete_mongodb_indexing_config():
     """Delete MongoDB indexing configuration"""
     try:
         result = await mongodb_service.delete_indexing_config()

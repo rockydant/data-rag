@@ -375,19 +375,19 @@ export class ApiService {
 
   // MongoDB Configuration Methods
   getMongoDBConfiguration(): Observable<any> {
-    return this.http.get<any>(`${this.baseUrl}/api/mongodb/config`).pipe(
+    return this.http.get<any>(`${this.baseUrl}/api/mongodb/indexing-config`).pipe(
       catchError(this.handleError)
     );
   }
 
   setMongoDBConfiguration(config: any): Observable<any> {
-    return this.http.post<any>(`${this.baseUrl}/api/mongodb/config`, { config }).pipe(
+    return this.http.post<any>(`${this.baseUrl}/api/mongodb/indexing-config`, { config }).pipe(
       catchError(this.handleError)
     );
   }
 
   deleteMongoDBConfiguration(): Observable<any> {
-    return this.http.delete<any>(`${this.baseUrl}/api/mongodb/config`).pipe(
+    return this.http.delete<any>(`${this.baseUrl}/api/mongodb/indexing-config`).pipe(
       catchError(this.handleError)
     );
   }
