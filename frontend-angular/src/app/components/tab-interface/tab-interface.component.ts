@@ -7,6 +7,7 @@ import { InternetSearchComponent } from '../internet-search/internet-search.comp
 import { SystemStatusComponent } from '../system-status/system-status.component';
 import { IndexedDocumentsComponent } from '../indexed-documents/indexed-documents.component';
 import { MongoDBIntegrationComponent } from '../mongodb-integration/mongodb-integration.component';
+import { SystemCleanupComponent } from '../system-cleanup/system-cleanup.component';
 
 @Component({
   selector: 'app-tab-interface',
@@ -19,7 +20,8 @@ import { MongoDBIntegrationComponent } from '../mongodb-integration/mongodb-inte
     InternetSearchComponent,
     SystemStatusComponent,
     IndexedDocumentsComponent,
-    MongoDBIntegrationComponent
+    MongoDBIntegrationComponent,
+    SystemCleanupComponent
   ],
   template: `
     <div class="w-full">
@@ -69,14 +71,9 @@ import { MongoDBIntegrationComponent } from '../mongodb-integration/mongodb-inte
               <app-langgraph-workflows></app-langgraph-workflows>
             </div>
             
-            <!-- Placeholder for future integrations -->
-            <div class="bg-white rounded-2xl shadow-lg border border-gray-100 overflow-hidden p-8 text-center">
-              <div class="text-gray-400">
-                <svg class="w-12 h-12 mx-auto mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6"></path>
-                </svg>
-                <p class="text-sm">More integrations coming soon</p>
-              </div>
+            <!-- System Cleanup -->
+            <div class="bg-white rounded-2xl shadow-lg border border-gray-100 overflow-hidden">
+              <app-system-cleanup></app-system-cleanup>
             </div>
           </div>
         </div>

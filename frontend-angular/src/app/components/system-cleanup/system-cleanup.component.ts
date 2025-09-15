@@ -1,0 +1,234 @@
+import { Component, OnInit } from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { ApiService } from '../../services/api.service';
+
+interface CleanupResult {
+  success: boolean;
+  message: string;
+  docker_images_removed: number;
+  docker_containers_removed: number;
+  docker_volumes_removed: number;
+  docker_networks_removed: number;
+  temp_files_removed: number;
+  temp_directories_removed: number;
+  space_freed_mb: number;
+  errors: string[];
+}
+
+@Component({
+  selector: 'app-system-cleanup',
+  standalone: true,
+  imports: [CommonModule],
+  template: `
+    <div class="p-8">
+      <!-- Header -->
+      <div class="flex items-center justify-between mb-6">
+        <div>
+          <h2 class="text-2xl font-bold text-gray-900">System Cleanup</h2>
+          <p class="text-gray-600 mt-1">Clean up temporary files, Docker images, and containers to free disk space</p>
+        </div>
+        <div class="w-12 h-12 bg-orange-100 rounded-lg flex items-center justify-center">
+          <svg class="w-6 h-6 text-orange-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path>
+          </svg>
+        </div>
+      </div>
+
+      <!-- Cleanup Actions -->
+      <div class="space-y-6">
+        <!-- Main Cleanup Button -->
+        <div class="bg-gradient-to-r from-orange-50 to-red-50 border border-orange-200 rounded-xl p-6">
+          <div class="flex items-center justify-between">
+            <div class="flex-1">
+              <h3 class="text-lg font-semibold text-gray-900 mb-2">🧹 Complete System Cleanup</h3>
+              <p class="text-gray-600 text-sm mb-4">
+                Removes unused Docker images, containers, volumes, and temporary files. This operation may take a few minutes.
+              </p>
+              <div class="flex flex-wrap gap-2 text-xs text-gray-500">
+                <span class="bg-white px-2 py-1 rounded-full">🐳 Docker Images</span>
+                <span class="bg-white px-2 py-1 rounded-full">📦 Containers</span>
+                <span class="bg-white px-2 py-1 rounded-full">💾 Volumes</span>
+                <span class="bg-white px-2 py-1 rounded-full">🗂️ Temp Files</span>
+                <span class="bg-white px-2 py-1 rounded-full">📝 Log Files</span>
+              </div>
+            </div>
+            <button
+              (click)="performCleanup()"
+              [disabled]="isCleaning"
+              class="ml-6 px-6 py-3 bg-orange-600 text-white rounded-lg hover:bg-orange-700 focus:outline-none focus:ring-2 focus:ring-orange-500 disabled:opacity-50 disabled:cursor-not-allowed transition-colors">
+              <div class="flex items-center space-x-2">
+                <svg *ngIf="!isCleaning" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path>
+                </svg>
+                <svg *ngIf="isCleaning" class="w-5 h-5 animate-spin" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path>
+                </svg>
+                <span>{{ isCleaning ? 'Cleaning...' : 'Start Cleanup' }}</span>
+              </div>
+            </button>
+          </div>
+        </div>
+
+        <!-- Cleanup Progress -->
+        <div *ngIf="isCleaning" class="bg-blue-50 border border-blue-200 rounded-xl p-6">
+          <div class="flex items-center space-x-3 mb-4">
+            <div class="w-8 h-8 bg-blue-100 rounded-lg flex items-center justify-center">
+              <svg class="w-4 h-4 text-blue-600 animate-spin" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path>
+              </svg>
+            </div>
+            <div class="flex-1">
+              <h3 class="text-sm font-medium text-blue-800">System Cleanup in Progress</h3>
+              <p class="text-sm text-blue-600">Please wait while we clean up your system...</p>
+            </div>
+          </div>
+          
+          <div class="space-y-2 text-sm text-blue-700">
+            <div class="flex items-center space-x-2">
+              <div class="w-2 h-2 bg-blue-500 rounded-full animate-pulse"></div>
+              <span>Cleaning Docker system...</span>
+            </div>
+            <div class="flex items-center space-x-2">
+              <div class="w-2 h-2 bg-blue-300 rounded-full"></div>
+              <span>Removing temporary files...</span>
+            </div>
+            <div class="flex items-center space-x-2">
+              <div class="w-2 h-2 bg-blue-300 rounded-full"></div>
+              <span>Cleaning up log files...</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Cleanup Results -->
+        <div *ngIf="cleanupResult" class="space-y-4">
+          <!-- Success Message -->
+          <div *ngIf="cleanupResult.success" class="bg-green-50 border border-green-200 rounded-xl p-6">
+            <div class="flex items-center space-x-3 mb-4">
+              <div class="w-8 h-8 bg-green-100 rounded-lg flex items-center justify-center">
+                <svg class="w-5 h-5 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
+                </svg>
+              </div>
+              <div>
+                <h3 class="text-lg font-semibold text-green-800">Cleanup Completed Successfully!</h3>
+                <p class="text-green-600">{{ cleanupResult.message }}</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Error Message -->
+          <div *ngIf="!cleanupResult.success" class="bg-red-50 border border-red-200 rounded-xl p-6">
+            <div class="flex items-center space-x-3 mb-4">
+              <div class="w-8 h-8 bg-red-100 rounded-lg flex items-center justify-center">
+                <svg class="w-5 h-5 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                </svg>
+              </div>
+              <div>
+                <h3 class="text-lg font-semibold text-red-800">Cleanup Failed</h3>
+                <p class="text-red-600">{{ cleanupResult.message }}</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Detailed Results -->
+          <div *ngIf="cleanupResult.success" class="grid grid-cols-2 md:grid-cols-4 gap-4">
+            <div class="bg-white border border-gray-200 rounded-lg p-4 text-center">
+              <div class="text-2xl font-bold text-blue-600">{{ cleanupResult.docker_images_removed }}</div>
+              <div class="text-sm text-gray-600">Docker Images</div>
+            </div>
+            <div class="bg-white border border-gray-200 rounded-lg p-4 text-center">
+              <div class="text-2xl font-bold text-green-600">{{ cleanupResult.docker_containers_removed }}</div>
+              <div class="text-sm text-gray-600">Containers</div>
+            </div>
+            <div class="bg-white border border-gray-200 rounded-lg p-4 text-center">
+              <div class="text-2xl font-bold text-purple-600">{{ cleanupResult.temp_files_removed }}</div>
+              <div class="text-sm text-gray-600">Temp Files</div>
+            </div>
+            <div class="bg-white border border-gray-200 rounded-lg p-4 text-center">
+              <div class="text-2xl font-bold text-orange-600">{{ cleanupResult.space_freed_mb }}MB</div>
+              <div class="text-sm text-gray-600">Space Freed</div>
+            </div>
+          </div>
+
+          <!-- Errors -->
+          <div *ngIf="cleanupResult.errors && cleanupResult.errors.length > 0" class="bg-yellow-50 border border-yellow-200 rounded-xl p-4">
+            <h4 class="text-sm font-medium text-yellow-800 mb-2">⚠️ Minor Issues:</h4>
+            <ul class="text-sm text-yellow-700 space-y-1">
+              <li *ngFor="let error of cleanupResult.errors">• {{ error }}</li>
+            </ul>
+          </div>
+        </div>
+
+        <!-- Information Panel -->
+        <div class="bg-gray-50 border border-gray-200 rounded-xl p-6">
+          <h3 class="text-lg font-semibold text-gray-900 mb-4">ℹ️ What gets cleaned up?</h3>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm text-gray-600">
+            <div>
+              <h4 class="font-medium text-gray-900 mb-2">🐳 Docker Cleanup:</h4>
+              <ul class="space-y-1">
+                <li>• Unused images and containers</li>
+                <li>• Dangling volumes and networks</li>
+                <li>• Build cache and temporary data</li>
+              </ul>
+            </div>
+            <div>
+              <h4 class="font-medium text-gray-900 mb-2">🗂️ File Cleanup:</h4>
+              <ul class="space-y-1">
+                <li>• Temporary upload files</li>
+                <li>• Old log files (1+ hours)</li>
+                <li>• Application temp files</li>
+              </ul>
+            </div>
+          </div>
+          <div class="mt-4 p-3 bg-blue-50 rounded-lg">
+            <p class="text-sm text-blue-700">
+              <strong>Note:</strong> This cleanup is safe and only removes temporary/unused files. 
+              Your documents, databases, and application data will not be affected.
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  `
+})
+export class SystemCleanupComponent implements OnInit {
+  isCleaning = false;
+  cleanupResult: CleanupResult | null = null;
+
+  constructor(private apiService: ApiService) {}
+
+  ngOnInit() {
+    // Component initialization
+  }
+
+  async performCleanup() {
+    this.isCleaning = true;
+    this.cleanupResult = null;
+
+    try {
+      console.log('🧹 Starting system cleanup...');
+      const result = await this.apiService.performSystemCleanup().toPromise();
+      
+      this.cleanupResult = result;
+      console.log('✅ Cleanup completed:', result);
+      
+    } catch (error) {
+      console.error('❌ Cleanup failed:', error);
+      this.cleanupResult = {
+        success: false,
+        message: 'Cleanup failed. Please check the console for details.',
+        docker_images_removed: 0,
+        docker_containers_removed: 0,
+        docker_volumes_removed: 0,
+        docker_networks_removed: 0,
+        temp_files_removed: 0,
+        temp_directories_removed: 0,
+        space_freed_mb: 0,
+        errors: [error?.toString() || 'Unknown error']
+      };
+    } finally {
+      this.isCleaning = false;
+    }
+  }
+}

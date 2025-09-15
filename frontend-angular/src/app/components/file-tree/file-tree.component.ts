@@ -97,7 +97,7 @@ import { FileTreeNodeComponent, FileNode } from './file-tree-node.component';
 })
 export class FileTreeComponent implements OnInit {
   @Input() files: any[] = [];
-  @Input() supportedFileTypes: string[] = ['pdf', 'docx', 'txt', 'md', 'html', 'csv', 'json', 'xml'];
+  @Input() supportedFileTypes: string[] = ['.pdf', '.txt', '.md', '.docx', '.doc', '.html', '.htm', '.csv', '.xlsx', '.xls', '.json', '.xml', '.yaml', '.yml', '.rtf', '.py', '.js', '.ts', '.css', '.scss', '.sql', '.sh', '.bash', '.cpp', '.c', '.java', '.php', '.rb', '.go', '.rs', '.swift', '.kt', '.scala', '.r', '.m', '.png', '.jpg', '.jpeg', '.gif', '.bmp', '.tiff', '.webp'];
   @Output() fileSelected = new EventEmitter<FileNode>();
   @Output() folderSelected = new EventEmitter<FileNode>();
 
@@ -127,7 +127,17 @@ export class FileTreeComponent implements OnInit {
     // First pass: create all nodes
     this.files.forEach(file => {
       const pathParts = file.path.split('/').filter((part: string) => part.length > 0);
-      const isSupported = this.supportedFileTypes.includes(file.file_type?.toLowerCase() || '');
+      // Try both fileType from API and extension from filename
+      const apiFileType = file.file_type ? `.${file.file_type.toLowerCase()}` : null;
+      const extension = '.' + file.name.split('.').pop()?.toLowerCase();
+      
+      const isSupported = this.supportedFileTypes.includes(extension) || 
+                         (apiFileType && this.supportedFileTypes.includes(apiFileType)) || false;
+      
+      // Debug logging for file type detection
+      if (file.name.endsWith('.txt')) {
+        console.log('🔍 File Tree - Checking .txt file:', file.name, 'Extension:', extension, 'API Type:', apiFileType, 'Supported:', isSupported);
+      }
       
       // Create file node
       const fileNode: FileNode = {
