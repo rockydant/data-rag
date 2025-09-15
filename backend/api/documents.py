@@ -10,7 +10,7 @@ from fastapi import APIRouter, UploadFile, File, HTTPException
 from datetime import datetime
 
 from storage import uploaded_documents
-from file_processor import process_file
+from file_processor import file_processor
 from langchain_service import langchain_service
 from elasticsearch import Elasticsearch
 
@@ -255,7 +255,7 @@ async def upload_file(file: UploadFile = File(...)):
         
         # Process file
         try:
-            processed_data = process_file(file_path, file.filename)
+            processed_data = file_processor.process_file(file_path, file.filename)
             
             if not processed_data:
                 raise HTTPException(status_code=400, detail="Failed to process file")
@@ -345,7 +345,7 @@ async def reload_documents():
                 file_path = os.path.join(data_dir, filename)
                 if os.path.isfile(file_path):
                     try:
-                        processed_data = process_file(file_path, filename)
+                        processed_data = file_processor.process_file(file_path, filename)
                         if processed_data:
                             # Generate document ID from filename
                             document_id = hashlib.md5(filename.encode()).hexdigest()
@@ -421,7 +421,7 @@ async def update_file_types():
                 file_path = document_data.get("file_path")
                 if file_path and os.path.exists(file_path):
                     # Re-process file to get updated file type
-                    processed_data = process_file(file_path, document_data.get("filename", ""))
+                    processed_data = file_processor.process_file(file_path, document_data.get("filename", ""))
                     if processed_data:
                         # Update file type
                         document_data["file_type"] = processed_data.get("file_type", "unknown")

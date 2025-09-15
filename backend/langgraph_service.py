@@ -592,3 +592,6 @@ class LangGraphWorkflowService:
                 "success": False,
                 "error": str(e)
             }
+
+# Create service instance
+langgraph_service = LangGraphWorkflowService()
