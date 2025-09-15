@@ -445,8 +445,14 @@ export class DropboxUnifiedComponent implements OnInit, OnDestroy {
   showIndexModal = false;
   selectedFileForModal: FileNode | null = null;
   
-  // File types
-  supportedFileTypes = ['.pdf', '.txt', '.md', '.docx', '.html', '.csv', '.json', '.xml'];
+  // File types - expanded list to match backend capabilities
+  supportedFileTypes = [
+    '.pdf', '.txt', '.md', '.docx', '.doc', '.html', '.htm', '.csv', '.xlsx', '.xls', 
+    '.json', '.xml', '.yaml', '.yml', '.rtf', '.py', '.js', '.ts', '.css', '.scss',
+    '.sql', '.sh', '.bash', '.cpp', '.c', '.java', '.php', '.rb', '.go', '.rs',
+    '.swift', '.kt', '.scala', '.r', '.m', '.png', '.jpg', '.jpeg', '.gif', '.bmp', 
+    '.tiff', '.webp'
+  ];
 
   constructor(
     private apiService: ApiService,
@@ -589,10 +595,10 @@ export class DropboxUnifiedComponent implements OnInit, OnDestroy {
       const result = await this.apiService.listDropboxFiles().toPromise();
       console.log('📥 List files API response:', result);
       
-      // The API returns files directly, not wrapped in a success object
-      if (result && Array.isArray(result)) {
+      // The API returns an object with a 'files' property containing the array
+      if (result && result.files && Array.isArray(result.files)) {
         console.log('✅ Files found, converting to file nodes');
-        this.files = this.convertToFileNodes(result);
+        this.files = this.convertToFileNodes(result.files);
         this.filteredFiles = this.filterSupportedFiles(this.files);
         this.showFileTree = true;
         console.log('📊 Converted files:', this.files.length, 'Filtered files:', this.filteredFiles.length);
@@ -719,9 +725,10 @@ export class DropboxUnifiedComponent implements OnInit, OnDestroy {
       id: file.path || file.name,
       name: file.name,
       path: file.path,
-      type: file.is_directory ? 'folder' : 'file',
+      type: file.file_type === 'folder' ? 'folder' : 'file',
       size: file.size,
       modified: file.modified,
+      fileType: file.file_type, // Preserve the file_type from API
       children: file.children ? this.convertToFileNodes(file.children) : []
     }));
   }
@@ -739,9 +746,18 @@ export class DropboxUnifiedComponent implements OnInit, OnDestroy {
           });
         }
       } else {
+        // Try both fileType from API and extension from filename
+        const apiFileType = file.fileType ? `.${file.fileType.toLowerCase()}` : null;
         const extension = '.' + file.name.split('.').pop()?.toLowerCase();
-        if (this.supportedFileTypes.includes(extension)) {
+        
+        const isSupported = this.supportedFileTypes.includes(extension) || 
+                           (apiFileType && this.supportedFileTypes.includes(apiFileType));
+        
+        if (isSupported) {
+          console.log('✅ Supported file:', file.name, 'Type:', file.fileType, 'Extension:', extension);
           filtered.push(file);
+        } else {
+          console.log('❌ Unsupported file:', file.name, 'Type:', file.fileType, 'Extension:', extension);
         }
       }
     }

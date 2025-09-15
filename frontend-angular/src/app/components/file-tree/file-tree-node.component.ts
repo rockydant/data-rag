@@ -8,7 +8,8 @@ export interface FileNode {
   type: 'file' | 'folder';
   size?: number;
   modified?: string;
-  file_type?: string;
+  fileType?: string; // File type from API (e.g., 'txt', 'pdf', 'folder')
+  file_type?: string; // Keep for backward compatibility
   children?: FileNode[];
   expanded?: boolean;
   selected?: boolean;

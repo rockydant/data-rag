@@ -9,7 +9,7 @@ A complete internal RAG (Retrieval Augmented Generation) stack with a profession
 │   Data Sources  │    │   RAG Stack     │    │   Local LLMs    │
 │                 │    │                 │    │                 │
 │ • File Upload   │───▶│ • Angular UI    │───▶│ • Ollama        │
-│ • PDF/TXT/MD    │    │ • FastAPI       │    │ • llama3.1:8b   │
+│ • 40+ File Types │    │ • FastAPI       │    │ • llama3.1:8b   │
 │ • Dropbox Sync  │    │ • LangChain     │    │ • Direct API    │
 │ • Internet Search│   │ • Tailwind CSS  │    │ • Natural AI    │
 │ • Direct API    │    │ • Real-time UI  │    │ • Hybrid Search │
@@ -37,13 +37,13 @@ A complete internal RAG (Retrieval Augmented Generation) stack with a profession
                        └─────────────────┘
 ```
 
-## ✅ Current Status: **ENTERPRISE-READY WITH ADVANCED WORKFLOWS**
+## ✅ Current Status: **ENTERPRISE-READY WITH DATABASE INTEGRATION & ENHANCED UX**
 
 ### **Core Features**
 - ✅ **Professional Angular Frontend**: Modern UI with Tailwind CSS
 - ✅ **LangChain Integration**: Advanced semantic search with vector embeddings
 - ✅ **LangGraph Workflows**: Multi-step AI workflows with human-in-the-loop
-- ✅ **Document Upload & Management**: Upload PDF, TXT, MD files via web UI
+- ✅ **Document Upload & Management**: Upload 40+ file types via web UI with intelligent processing
 - ✅ **Semantic AI Responses**: Conversational, intelligent answers with context-aware search
 - ✅ **Vector Database**: ChromaDB for efficient document retrieval
 - ✅ **Document Chunking**: Intelligent text splitting for better context
@@ -76,18 +76,22 @@ A complete internal RAG (Retrieval Augmented Generation) stack with a profession
 - ✅ **Cloud File Processing**: Automatic indexing of Dropbox files
 - ✅ **Multi-Source Search**: Search across local docs, Dropbox, and web
 - ✅ **Real-time Sync**: Monitor and index new Dropbox files
-- ✅ **Enhanced File Processing**: Support for 40+ file types with OCR and advanced extraction
+- ✅ **Enhanced File Processing**: Support for 40+ file types including documents, code, data, and images with OCR and advanced extraction
+- ✅ **MongoDB Integration**: Database switching, collection indexing, and status monitoring
+- ✅ **Unified Dropbox Panel**: Merged configuration and operational features
+- ✅ **Improved UI/UX**: Collapsible collections, better error handling, and responsive design
 
 ### **Enhanced File Type Support (Phase 5 Complete)**
-- ✅ **Text Files**: TXT, MD, RTF with encoding detection
-- ✅ **Documents**: PDF, DOCX, DOC with full text extraction
-- ✅ **Data Files**: CSV, XLSX, XLS with data analysis and summaries
+- ✅ **Text Files**: TXT, MD, RTF with smart encoding detection
+- ✅ **Documents**: PDF, DOCX, DOC, HTML, HTM with full text extraction
+- ✅ **Data Files**: CSV, XLSX, XLS, JSON, XML, YAML, YML with data analysis and summaries
 - ✅ **Images**: PNG, JPG, JPEG, GIF, BMP, TIFF, WEBP with OCR text extraction
-- ✅ **Code Files**: Python, JavaScript, TypeScript, HTML, CSS, JSON, XML, YAML, SQL, Shell, C++, C, Java, PHP, Ruby, Go, Rust, Swift, Kotlin, Scala, R, MATLAB with language detection
+- ✅ **Code Files**: Python, JavaScript, TypeScript, HTML, CSS, SCSS, SQL, Shell, Bash, C++, C, Java, PHP, Ruby, Go, Rust, Swift, Kotlin, Scala, R, MATLAB with language detection
 - ✅ **OCR Processing**: Tesseract-based text extraction from images
 - ✅ **Smart Encoding**: Automatic encoding detection for text files
 - ✅ **Metadata Extraction**: Rich metadata for each file type
 - ✅ **Visual File Icons**: Emoji-based file type representation
+- ✅ **Total**: 40+ supported file types with intelligent processing
 
 ### **LangGraph Workflow Integration (Phase 4 Complete)**
 - ✅ **Multi-Step Research**: Automated research workflows with local + web search
@@ -99,6 +103,17 @@ A complete internal RAG (Retrieval Augmented Generation) stack with a profession
 - ✅ **Progress Tracking**: Real-time workflow execution monitoring
 - ✅ **Quality Control**: Human oversight of AI-generated content
 - ✅ **Hybrid Architecture**: LangChain + LangGraph working together seamlessly
+
+### **Database & Integration Enhancements (Phase 6 Complete)**
+- ✅ **MongoDB Integration**: Full database connectivity with collection management
+- ✅ **Database Switching**: Dynamic switching between MongoDB databases
+- ✅ **Collection Indexing**: Individual collection indexing with status tracking
+- ✅ **LangChain Synchronization**: MongoDB documents indexed to both Elasticsearch and ChromaDB
+- ✅ **Status Monitoring**: Real-time MongoDB connection status in system health
+- ✅ **UI/UX Improvements**: Collapsible collections list, better error handling
+- ✅ **Dropbox Panel Unification**: Merged configuration and operational features
+- ✅ **API Response Fixes**: Corrected frontend-backend response structure mismatches
+- ✅ **Enhanced Error Handling**: Better debugging and user feedback
 
 ## 🎯 Key Features
 
@@ -126,7 +141,7 @@ A complete internal RAG (Retrieval Augmented Generation) stack with a profession
 - **Code Highlighting**: Language detection and syntax highlighting for 20+ programming languages
 - **Data Analysis**: CSV/Excel processing with data summaries and column analysis
 - **Metadata Extraction**: Comprehensive document metadata analysis
-- **Multi-Format Support**: 40+ file types including images, code files, data files, and documents
+- **Multi-Format Support**: 40+ file types including documents, images, code files, data files, and specialized formats
 
 ### **🚀 Coming Soon (Phase 4)**
 - **🏢 Workspace Management**: Multi-department support (Finance, IT, Marketing, etc.)
@@ -141,7 +156,7 @@ A complete internal RAG (Retrieval Augmented Generation) stack with a profession
 - **OAuth Authentication**: Secure connection to Dropbox accounts
 - **Folder Selection**: Choose specific folders to sync and monitor
 - **Batch Processing**: Process existing files in selected folders
-- **Content Extraction**: Support for PDF, DOCX, XLSX, TXT, MD, CSV, JSON, XML, HTML
+- **Content Extraction**: Support for 40+ file types including PDF, DOCX, XLSX, TXT, MD, CSV, JSON, XML, HTML, images, and code files
 - **Real-time Status**: Monitor connection and indexing status
 - **Selective Indexing**: Choose which files to index for search
 
@@ -228,7 +243,7 @@ curl -X POST http://localhost:8081/api/query \
 
 Access the professional RAG interface at **http://localhost:4200**:
 
-1. **Upload Documents**: Drag & drop or browse for PDF, TXT, MD files
+1. **Upload Documents**: Drag & drop or browse for 40+ supported file types
 2. **View Document List**: See all uploaded documents with status and metadata
 3. **Delete Documents**: Remove unwanted documents with confirmation
 4. **Ask Questions**: Natural language queries with AI responses
@@ -294,7 +309,7 @@ The system now provides **natural, conversational responses** instead of robotic
 - **C++, C, Java, PHP, Ruby, Go, Rust**: Programming languages
 - **Swift, Kotlin, Scala, R, MATLAB**: Specialized languages
 
-**Total: 40+ supported file types with intelligent processing**
+**Total: 40+ supported file types with intelligent processing and smart file type detection**
 
 ## 🔧 Configuration
 
@@ -460,6 +475,12 @@ curl -X POST http://localhost:11434/api/generate \
 - `POST /api/dropbox/scan-and-index` - Scan Dropbox files and prepare for indexing
 - `POST /api/dropbox/index-to-elasticsearch` - Index Dropbox files to Elasticsearch
 
+#### **MongoDB Integration Endpoints**
+- `GET /api/mongodb/databases` - List available MongoDB databases
+- `POST /api/mongodb/switch-database` - Switch to a different MongoDB database
+- `POST /api/mongodb/index-collection` - Index a MongoDB collection for search
+- `GET /api/mongodb/collections/indexing-status` - Get indexing status of collections
+
 #### **LangChain Endpoints**
 - `GET /api/langchain/status` - Get LangChain service status
 - `POST /api/langchain/rebuild` - Rebuild vector store
@@ -545,7 +566,7 @@ This project is licensed under the MIT License - see the LICENSE file for detail
 - 🎨 **Professional Angular UI** at http://localhost:4200
 - 🧠 **LangChain Semantic Search** with vector embeddings
 - 🤖 **Natural AI Responses** powered by Ollama
-- 📄 **Full Document Support** (PDF, TXT, MD, DOCX)
+- 📄 **Full Document Support** (40+ file types including documents, images, code, and data files)
 - 🔍 **Intelligent Search** across multiple documents with context awareness
 - 📊 **Real-time System Monitoring** including all service status
 - 🗑️ **Document Management** with delete functionality
