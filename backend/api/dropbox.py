@@ -215,6 +215,59 @@ async def index_single_dropbox_file(request: dict):
         logger.error(f"Error indexing single Dropbox file: {e}")
         return {"error": f"Failed to index file: {str(e)}"}
 
+@router.post("/check-indexed-files")
+async def check_dropbox_indexed_files(request: dict):
+    """Check which Dropbox files are already indexed"""
+    try:
+        if not DROPBOX_AVAILABLE:
+            return {"error": "Dropbox service not available"}
+        
+        file_paths = request.get("file_paths", [])
+        if not file_paths:
+            return {"error": "File paths are required"}
+        
+        # Query Elasticsearch for indexed Dropbox files
+        from elasticsearch import Elasticsearch
+        es = Elasticsearch(['http://rag-elasticsearch:9200'])
+        
+        indexed_files = set()
+        
+        # Search for files with source="dropbox" and matching paths
+        for file_path in file_paths:
+            try:
+                # Create a query to find documents with matching path
+                query = {
+                    "query": {
+                        "bool": {
+                            "must": [
+                                {"term": {"source": "dropbox"}},
+                                {"term": {"path.keyword": file_path}}
+                            ]
+                        }
+                    },
+                    "_source": ["path", "title"]
+                }
+                
+                response = es.search(index="documents", body=query, size=1)
+                
+                if response['hits']['total']['value'] > 0:
+                    indexed_files.add(file_path)
+                    
+            except Exception as e:
+                logger.warning(f"Error checking indexed status for {file_path}: {e}")
+                continue
+        
+        return {
+            "success": True,
+            "indexed_files": list(indexed_files),
+            "total_checked": len(file_paths),
+            "total_indexed": len(indexed_files)
+        }
+        
+    except Exception as e:
+        logger.error(f"Error checking indexed files: {e}")
+        return {"error": f"Failed to check indexed files: {str(e)}"}
+
 @router.post("/index-batch")
 async def index_dropbox_batch(request: dict):
     """Index a specific batch of Dropbox files with progress tracking"""

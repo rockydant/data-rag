@@ -14,6 +14,7 @@ export interface FileNode {
   expanded?: boolean;
   selected?: boolean;
   supported?: boolean;
+  isIndexed?: boolean; // Whether the file is already indexed
 }
 
 @Component({
@@ -89,6 +90,14 @@ export interface FileNode {
           [class.text-gray-500]="!node.supported"
         >
           {{ node.supported ? 'Supported' : 'Skipped' }}
+        </span>
+
+        <!-- Indexing Status -->
+        <span 
+          *ngIf="node.type === 'file' && node.supported && node.isIndexed"
+          class="ml-2 px-2 py-0.5 text-xs rounded-full bg-blue-100 text-blue-700 font-medium"
+        >
+          Indexed
         </span>
       </div>
 

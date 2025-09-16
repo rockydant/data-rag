@@ -395,8 +395,8 @@ import { Subscription } from 'rxjs';
     <app-modal
       [isVisible]="showIndexModal"
       title="File Indexing"
-      [message]="'Do you want to index \\'' + (selectedFileForModal?.name || 'file') + '\\' to make it searchable?'"
-      [confirmText]="isLoading ? 'Indexing...' : 'Index File'"
+      [message]="getIndexingModalMessage()"
+      [confirmText]="isLoading ? 'Indexing...' : (selectedFileForModal?.isIndexed ? 'Re-index File' : 'Index File')"
       [showCancel]="!isLoading"
       cancelText="Cancel"
       (confirm)="indexSingleFile(selectedFileForModal!)"
@@ -428,6 +428,7 @@ export class DropboxUnifiedComponent implements OnInit, OnDestroy {
   isLoadingFiles = false;
   isIndexing = false;
   isConnecting = false;
+  indexedFiles: Set<string> = new Set(); // Track which files are already indexed
   
   // Indexing configuration
   folderPath = '/';
@@ -671,6 +672,9 @@ export class DropboxUnifiedComponent implements OnInit, OnDestroy {
         this.filteredFiles = this.filterSupportedFiles(this.files);
         this.showFileTree = true;
         console.log('📊 Converted files:', this.files.length, 'Filtered files:', this.filteredFiles.length);
+        
+        // Check indexing status for all filtered files
+        await this.checkIndexingStatus();
       } else {
         console.log('❌ No files array in response:', result);
         this.error = 'No files found';
@@ -681,6 +685,68 @@ export class DropboxUnifiedComponent implements OnInit, OnDestroy {
     } finally {
       this.isLoadingFiles = false;
       console.log('🏁 List files completed');
+    }
+  }
+
+  async checkIndexingStatus() {
+    if (this.filteredFiles.length === 0) return;
+    
+    try {
+      console.log('🔍 Checking indexing status for', this.filteredFiles.length, 'files');
+      
+      // Get all file paths from filtered files
+      const filePaths = this.getAllFilePaths(this.filteredFiles);
+      
+      if (filePaths.length === 0) return;
+      
+      // Check which files are already indexed
+      const result = await this.apiService.checkDropboxIndexedFiles(filePaths).toPromise();
+      
+      if (result.success) {
+        // Update the indexed files set
+        this.indexedFiles.clear();
+        result.indexed_files.forEach((path: string) => {
+          this.indexedFiles.add(path);
+        });
+        
+        console.log('✅ Indexing status updated:', result.total_indexed, 'of', result.total_checked, 'files indexed');
+        
+        // Update file nodes with indexing status
+        this.updateFileNodesWithIndexingStatus();
+      } else {
+        console.log('❌ Failed to check indexing status:', result.error);
+      }
+    } catch (error) {
+      console.error('💥 Error checking indexing status:', error);
+    }
+  }
+
+  private getAllFilePaths(files: FileNode[]): string[] {
+    const paths: string[] = [];
+    
+    for (const file of files) {
+      if (file.type === 'file' && file.path) {
+        paths.push(file.path);
+      } else if (file.type === 'folder' && file.children) {
+        paths.push(...this.getAllFilePaths(file.children));
+      }
+    }
+    
+    return paths;
+  }
+
+  private updateFileNodesWithIndexingStatus() {
+    this.updateFileNodeIndexingStatus(this.files);
+    this.updateFileNodeIndexingStatus(this.filteredFiles);
+  }
+
+  private updateFileNodeIndexingStatus(files: FileNode[]) {
+    for (const file of files) {
+      if (file.type === 'file') {
+        file.isIndexed = this.indexedFiles.has(file.path);
+      } else if (file.type === 'folder' && file.children) {
+        this.updateFileNodeIndexingStatus(file.children);
+      }
     }
   }
 
@@ -913,12 +979,16 @@ export class DropboxUnifiedComponent implements OnInit, OnDestroy {
         this.successMessage = `Successfully indexed "${file.name}"`;
         console.log('✅ File indexed successfully:', result);
         
+        // Mark the file as indexed
+        this.indexedFiles.add(file.path);
+        file.isIndexed = true;
+        
         // Close the modal
         this.showIndexModal = false;
         this.selectedFileForModal = null;
         
-        // Optionally refresh the file list or update UI
-        // You could add a visual indicator that the file is indexed
+        // Update the file tree to show the new indexing status
+        this.updateFileNodesWithIndexingStatus();
       } else {
         this.error = result.error || `Failed to index "${file.name}"`;
         console.log('❌ File indexing failed:', result);
@@ -956,5 +1026,16 @@ export class DropboxUnifiedComponent implements OnInit, OnDestroy {
   onIndexModalClose() {
     this.showIndexModal = false;
     this.selectedFileForModal = null;
+  }
+
+  getIndexingModalMessage(): string {
+    if (!this.selectedFileForModal) return 'Do you want to index this file?';
+    
+    const fileName = this.selectedFileForModal.name;
+    if (this.selectedFileForModal.isIndexed) {
+      return `"${fileName}" is already indexed. Do you want to re-index it to update the content?`;
+    } else {
+      return `Do you want to index "${fileName}" to make it searchable?`;
+    }
   }
 }

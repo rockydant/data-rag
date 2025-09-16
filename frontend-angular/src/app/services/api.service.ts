@@ -221,6 +221,14 @@ export class ApiService {
     );
   }
 
+  checkDropboxIndexedFiles(filePaths: string[]): Observable<any> {
+    return this.http.post(`${this.baseUrl}/api/dropbox/check-indexed-files`, {
+      file_paths: filePaths
+    }).pipe(
+      catchError(this.handleError)
+    );
+  }
+
   indexDropboxBatch(filePaths: string[], batchId: number, sessionId?: string): Observable<any> {
     return this.http.post(`${this.baseUrl}/api/dropbox/index-batch`, {
       file_paths: filePaths,
