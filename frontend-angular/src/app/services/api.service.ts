@@ -230,22 +230,36 @@ export class ApiService {
     return this.getDocuments().pipe(
       map((response: any) => {
         // Transform the response to match the expected format
-        const documents = response.documents || [];
-        const total = response.total || documents.length;
+        let documents = response.documents || [];
         
-        // Create simple statistics
+        // Apply source filter
+        if (source) {
+          documents = documents.filter((doc: any) => doc.source === source);
+        }
+        
+        // Apply file type filter
+        if (fileType) {
+          documents = documents.filter((doc: any) => doc.file_type === fileType);
+        }
+        
+        // Apply pagination
+        const total = documents.length;
+        const paginatedDocuments = documents.slice(offset, offset + limit);
+        
+        // Create statistics from ALL documents (not filtered)
+        const allDocuments = response.documents || [];
         const sources: { [key: string]: number } = {};
         const fileTypes: { [key: string]: number } = {};
-        documents.forEach((doc: any) => {
-          const source = doc.source || 'unknown';
-          const fileType = doc.file_type || 'unknown';
-          sources[source] = (sources[source] || 0) + 1;
-          fileTypes[fileType] = (fileTypes[fileType] || 0) + 1;
+        allDocuments.forEach((doc: any) => {
+          const docSource = doc.source || 'unknown';
+          const docFileType = doc.file_type || 'unknown';
+          sources[docSource] = (sources[docSource] || 0) + 1;
+          fileTypes[docFileType] = (fileTypes[docFileType] || 0) + 1;
         });
         
         return {
           success: true,
-          documents: documents,
+          documents: paginatedDocuments,
           total_count: total,
           statistics: {
             by_source: Object.entries(sources).map(([key, count]) => ({ key, doc_count: count })),
