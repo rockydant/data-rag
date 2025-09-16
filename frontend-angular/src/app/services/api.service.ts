@@ -43,7 +43,7 @@ export class ApiService {
 
   // Query functionality
   queryDocuments(request: QueryRequest): Observable<QueryResponse> {
-    return this.http.post<QueryResponse>(`${this.baseUrl}/api/query`, request).pipe(
+    return this.http.post<QueryResponse>(`${this.baseUrl}/api/search/query`, request).pipe(
       catchError(this.handleError)
     );
   }
