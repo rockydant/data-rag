@@ -395,10 +395,11 @@ import { Subscription } from 'rxjs';
     <app-modal
       [isVisible]="showIndexModal"
       title="File Indexing"
-      [message]="'Indexing ' + (selectedFileForModal?.name || 'file') + '... (Feature coming soon)'"
-      confirmText="OK"
-      [showCancel]="false"
-      (confirm)="onIndexModalConfirm()"
+      [message]="'Do you want to index \\'' + (selectedFileForModal?.name || 'file') + '\\' to make it searchable?'"
+      [confirmText]="isLoading ? 'Indexing...' : 'Index File'"
+      [showCancel]="!isLoading"
+      cancelText="Cancel"
+      (confirm)="indexSingleFile(selectedFileForModal!)"
       (close)="onIndexModalClose()">
     </app-modal>
   `,
@@ -890,6 +891,44 @@ export class DropboxUnifiedComponent implements OnInit, OnDestroy {
   onFileSelected(file: FileNode) {
     this.selectedFileForModal = file;
     this.showIndexModal = true;
+  }
+
+  async indexSingleFile(file: FileNode) {
+    if (!file || !file.path) {
+      this.error = 'Invalid file selected';
+      return;
+    }
+
+    this.isLoading = true;
+    this.error = '';
+    this.successMessage = '';
+
+    try {
+      console.log('🔄 Indexing single file:', file.name, file.path);
+      
+      const result = await this.apiService.indexSingleDropboxFile(file.path).toPromise();
+      console.log('📥 Single file indexing result:', result);
+      
+      if (result.success) {
+        this.successMessage = `Successfully indexed "${file.name}"`;
+        console.log('✅ File indexed successfully:', result);
+        
+        // Close the modal
+        this.showIndexModal = false;
+        this.selectedFileForModal = null;
+        
+        // Optionally refresh the file list or update UI
+        // You could add a visual indicator that the file is indexed
+      } else {
+        this.error = result.error || `Failed to index "${file.name}"`;
+        console.log('❌ File indexing failed:', result);
+      }
+    } catch (error) {
+      this.error = `Error indexing "${file.name}": ${error}`;
+      console.error('💥 Error indexing single file:', error);
+    } finally {
+      this.isLoading = false;
+    }
   }
 
   onFolderSelected(folder: FileNode) {

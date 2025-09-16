@@ -178,6 +178,43 @@ async def index_dropbox_files_to_elasticsearch(request: dict):
         logger.error(f"Error indexing Dropbox files: {e}")
         return {"error": f"Failed to index files: {str(e)}"}
 
+@router.post("/index-single-file")
+async def index_single_dropbox_file(request: dict):
+    """Index a single Dropbox file"""
+    try:
+        if not DROPBOX_AVAILABLE:
+            return {"error": "Dropbox service not available"}
+        
+        file_path = request.get("file_path")
+        if not file_path:
+            return {"error": "File path is required"}
+        
+        # Process and index the single file
+        result = await dropbox_service._process_single_file_by_path(file_path)
+        
+        if result:
+            # Index to Elasticsearch
+            index_result = await dropbox_service._index_single_file_async(result)
+            
+            if index_result.get("success"):
+                return {
+                    "success": True,
+                    "message": f"Successfully indexed {result['name']}",
+                    "file_name": result['name'],
+                    "file_path": file_path,
+                    "file_size": result.get('size', 0),
+                    "word_count": result.get('word_count', 0),
+                    "file_type": result.get('file_type', 'unknown')
+                }
+            else:
+                return {"error": f"Failed to index file: {index_result.get('error', 'Unknown error')}"}
+        else:
+            return {"error": f"Failed to process file: {file_path}"}
+        
+    except Exception as e:
+        logger.error(f"Error indexing single Dropbox file: {e}")
+        return {"error": f"Failed to index file: {str(e)}"}
+
 @router.post("/index-batch")
 async def index_dropbox_batch(request: dict):
     """Index a specific batch of Dropbox files with progress tracking"""

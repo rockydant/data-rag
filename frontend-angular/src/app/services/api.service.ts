@@ -213,6 +213,14 @@ export class ApiService {
     );
   }
 
+  indexSingleDropboxFile(filePath: string): Observable<any> {
+    return this.http.post(`${this.baseUrl}/api/dropbox/index-single-file`, {
+      file_path: filePath
+    }).pipe(
+      catchError(this.handleError)
+    );
+  }
+
   indexDropboxBatch(filePaths: string[], batchId: number, sessionId?: string): Observable<any> {
     return this.http.post(`${this.baseUrl}/api/dropbox/index-batch`, {
       file_paths: filePaths,
