@@ -36,8 +36,16 @@ import { Subscription } from 'rxjs';
           </div>
         </div>
 
+        <!-- Loading Indicator -->
+        <div *ngIf="isLoadingConfig" class="bg-blue-50 border border-blue-200 rounded-lg p-4 mb-4">
+          <div class="flex items-center space-x-3">
+            <div class="animate-spin rounded-full h-5 w-5 border-b-2 border-blue-600"></div>
+            <span class="text-blue-700 text-sm font-medium">Loading Dropbox configuration...</span>
+          </div>
+        </div>
+
         <!-- Configuration Form -->
-        <div class="bg-gray-50 rounded-lg p-4 space-y-4">
+        <div class="bg-gray-50 rounded-lg p-4 space-y-4" [class.opacity-50]="isLoadingConfig">
           <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
               <label class="block text-sm font-medium text-gray-700 mb-2">
@@ -48,7 +56,7 @@ import { Subscription } from 'rxjs';
                 type="text"
                 placeholder="Enter your Dropbox App Key"
                 class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent text-sm"
-                [disabled]="isLoading"
+                [disabled]="isLoading || isLoadingConfig"
               />
             </div>
 
@@ -61,7 +69,7 @@ import { Subscription } from 'rxjs';
                 type="password"
                 placeholder="Enter your Dropbox App Secret"
                 class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent text-sm"
-                [disabled]="isLoading"
+                [disabled]="isLoading || isLoadingConfig"
               />
             </div>
           </div>
@@ -75,14 +83,14 @@ import { Subscription } from 'rxjs';
               type="text"
               placeholder="http://localhost:8081/api/dropbox/callback"
               class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent text-sm"
-              [disabled]="isLoading"
+              [disabled]="isLoading || isLoadingConfig"
             />
           </div>
 
           <div class="flex items-center space-x-3">
             <button
               (click)="saveConfig()"
-              [disabled]="!configForm.app_key || !configForm.app_secret || isLoading"
+              [disabled]="!configForm.app_key || !configForm.app_secret || isLoading || isLoadingConfig"
               class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-50 disabled:cursor-not-allowed text-sm"
             >
               {{ isLoading ? 'Saving...' : 'Save Configuration' }}
@@ -90,7 +98,7 @@ import { Subscription } from 'rxjs';
             
             <button
               (click)="loadConfig()"
-              [disabled]="isLoading"
+              [disabled]="isLoading || isLoadingConfig"
               class="px-4 py-2 bg-gray-600 text-white rounded-lg hover:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-gray-500 disabled:opacity-50 text-sm"
             >
               Load Current
@@ -98,7 +106,7 @@ import { Subscription } from 'rxjs';
             
             <button
               (click)="deleteConfig()"
-              [disabled]="isLoading"
+              [disabled]="isLoading || isLoadingConfig"
               class="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-red-500 disabled:opacity-50 text-sm"
             >
               Delete Config
@@ -141,7 +149,7 @@ import { Subscription } from 'rxjs';
         <div class="mt-4">
           <button
             (click)="connectDropbox()"
-            [disabled]="isConnecting"
+            [disabled]="isConnecting || isLoadingConfig"
             class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-50 disabled:cursor-not-allowed"
           >
             {{ isConnecting ? 'Connecting...' : 'Connect Dropbox' }}
@@ -408,6 +416,7 @@ export class DropboxUnifiedComponent implements OnInit, OnDestroy {
   // Status properties
   dropboxStatus: any = null;
   isLoading = false;
+  isLoadingConfig = true; // Loading state for initial configuration load
   error = '';
   successMessage = '';
   
@@ -473,6 +482,7 @@ export class DropboxUnifiedComponent implements OnInit, OnDestroy {
 
   // Configuration methods
   async loadConfig() {
+    this.isLoadingConfig = true;
     try {
       const result = await this.apiService.getDropboxConfig().toPromise();
       // The API returns the config directly, not wrapped in a success object
@@ -488,6 +498,8 @@ export class DropboxUnifiedComponent implements OnInit, OnDestroy {
       await this.checkConnectionStatus();
     } catch (error) {
       console.error('Error loading Dropbox config:', error);
+    } finally {
+      this.isLoadingConfig = false;
     }
   }
 
