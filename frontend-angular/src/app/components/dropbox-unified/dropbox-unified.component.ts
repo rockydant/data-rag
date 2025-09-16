@@ -470,10 +470,28 @@ export class DropboxUnifiedComponent implements OnInit, OnDestroy {
     private websocketService: WebSocketService
   ) {}
 
-  ngOnInit() {
+  async ngOnInit() {
+    console.log('🚀 DropboxUnifiedComponent ngOnInit started');
+    
     this.loadConfig();
-    this.loadDropboxStatus();
+    await this.loadDropboxStatus();
     this.setupWebSocket();
+    
+    console.log('🔍 Dropbox status after load:', this.dropboxStatus);
+    
+    // Try to restore file tree state first
+    const stateRestored = this.restoreFileTreeState();
+    console.log('🔍 State restored:', stateRestored);
+    
+    // Auto-load files and check indexing status if Dropbox is connected
+    if (!stateRestored) {
+      console.log('🔄 Calling autoLoadFilesIfConnected...');
+      await this.autoLoadFilesIfConnected();
+    } else {
+      console.log('✅ Using restored state, skipping auto-load');
+    }
+    
+    console.log('🏁 DropboxUnifiedComponent ngOnInit completed');
   }
 
   ngOnDestroy() {
@@ -517,10 +535,80 @@ export class DropboxUnifiedComponent implements OnInit, OnDestroy {
         if (this.dropboxConfig) {
           this.dropboxConfig.is_active = statusResult.status.connected;
         }
+        
+        // Auto-load files if connected
+        if (statusResult.status.connected && this.files.length === 0) {
+          await this.autoLoadFilesIfConnected();
+        }
       }
     } catch (error) {
       console.error('Error checking Dropbox status:', error);
     }
+  }
+
+  async autoLoadFilesIfConnected() {
+    console.log('🔍 autoLoadFilesIfConnected called:', {
+      connected: this.dropboxStatus?.connected,
+      filesLength: this.files.length,
+      isLoadingFiles: this.isLoadingFiles
+    });
+    
+    // Only auto-load if Dropbox is connected and we don't have files loaded yet
+    if (this.dropboxStatus?.connected && this.files.length === 0 && !this.isLoadingFiles) {
+      console.log('🔄 Auto-loading Dropbox files on page load...');
+      await this.listFiles();
+    } else if (this.dropboxStatus?.connected && this.files.length > 0) {
+      // If files are already loaded, just refresh the indexing status
+      console.log('🔄 Refreshing indexing status on page load...');
+      await this.checkIndexingStatus();
+    } else {
+      console.log('❌ Not auto-loading files:', {
+        reason: !this.dropboxStatus?.connected ? 'Dropbox not connected' : 
+                this.files.length > 0 ? 'Files already loaded' : 
+                this.isLoadingFiles ? 'Already loading' : 'Unknown'
+      });
+    }
+  }
+
+  private saveFileTreeState() {
+    if (this.files.length > 0) {
+      localStorage.setItem('dropbox_files_state', JSON.stringify({
+        files: this.files,
+        filteredFiles: this.filteredFiles,
+        showFileTree: this.showFileTree,
+        indexedFiles: Array.from(this.indexedFiles)
+      }));
+    }
+  }
+
+  private restoreFileTreeState() {
+    try {
+      const savedState = localStorage.getItem('dropbox_files_state');
+      console.log('🔍 Checking localStorage for saved state:', savedState ? 'Found' : 'Not found');
+      
+      if (savedState) {
+        const state = JSON.parse(savedState);
+        this.files = state.files || [];
+        this.filteredFiles = state.filteredFiles || [];
+        this.showFileTree = state.showFileTree || false;
+        this.indexedFiles = new Set(state.indexedFiles || []);
+        
+        // Update file nodes with indexing status
+        this.updateFileNodesWithIndexingStatus();
+        
+        console.log('✅ Restored file tree state from localStorage:', {
+          filesCount: this.files.length,
+          filteredCount: this.filteredFiles.length,
+          showFileTree: this.showFileTree,
+          indexedCount: this.indexedFiles.size
+        });
+        return true;
+      }
+    } catch (error) {
+      console.error('Error restoring file tree state:', error);
+    }
+    console.log('❌ No saved state found in localStorage');
+    return false;
   }
 
   async saveConfig() {
@@ -583,12 +671,14 @@ export class DropboxUnifiedComponent implements OnInit, OnDestroy {
   // Dropbox status methods
   async loadDropboxStatus() {
     try {
+      console.log('🔄 Loading Dropbox status...');
       const result = await this.apiService.getDropboxStatus().toPromise();
       // The API returns the status directly, not wrapped in a success object
       this.dropboxStatus = result;
-      console.log('Dropbox status loaded:', result);
+      console.log('📥 Dropbox status API response:', result);
+      console.log('✅ Dropbox status set:', this.dropboxStatus);
     } catch (error) {
-      console.error('Error loading Dropbox status:', error);
+      console.error('💥 Error loading Dropbox status:', error);
       this.dropboxStatus = null;
     }
   }
@@ -675,6 +765,9 @@ export class DropboxUnifiedComponent implements OnInit, OnDestroy {
         
         // Check indexing status for all filtered files
         await this.checkIndexingStatus();
+        
+        // Save the file tree state to localStorage
+        this.saveFileTreeState();
       } else {
         console.log('❌ No files array in response:', result);
         this.error = 'No files found';
@@ -713,6 +806,9 @@ export class DropboxUnifiedComponent implements OnInit, OnDestroy {
         
         // Update file nodes with indexing status
         this.updateFileNodesWithIndexingStatus();
+        
+        // Save the updated state
+        this.saveFileTreeState();
       } else {
         console.log('❌ Failed to check indexing status:', result.error);
       }

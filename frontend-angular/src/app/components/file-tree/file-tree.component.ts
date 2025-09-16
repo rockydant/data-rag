@@ -150,7 +150,8 @@ export class FileTreeComponent implements OnInit {
         file_type: file.file_type,
         supported: isSupported,
         expanded: false,
-        selected: false
+        selected: false,
+        isIndexed: file.isIndexed || false  // Preserve indexing status
       };
 
       nodeMap.set(file.path, fileNode);
