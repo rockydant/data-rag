@@ -133,6 +133,15 @@ class DropboxService:
             print(f"❌ Token refresh failed: {e}")
             return False
 
+    def reload_configuration(self):
+        """Reload Dropbox configuration from database"""
+        try:
+            print("🔄 Reloading Dropbox configuration...")
+            self._setup_dropbox()
+            print("✅ Dropbox configuration reloaded")
+        except Exception as e:
+            print(f"❌ Failed to reload Dropbox configuration: {e}")
+
     def _handle_token_error(self, error: Exception) -> bool:
         """Handle token-related errors and attempt refresh"""
         error_str = str(error)
@@ -921,6 +930,8 @@ class DropboxService:
         try:
             # Save configuration to database
             config_db.save_dropbox_config(config)
+            # Reload the configuration to pick up the new credentials
+            self.reload_configuration()
             return True
         except Exception as e:
             print(f"Error saving Dropbox config: {e}")
