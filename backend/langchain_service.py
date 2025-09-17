@@ -334,6 +334,51 @@ Please provide a detailed, helpful answer based on the context above."""
             print(f"❌ Error in hybrid search: {e}")
             return {"error": str(e)}
     
+    async def semantic_search(self, query: str, k: int = 5) -> List[Dict[str, Any]]:
+        """Perform semantic search using vector similarity"""
+        try:
+            if not self.initialized:
+                return []
+            
+            # Get semantic search results
+            semantic_results = self.vectorstore.similarity_search_with_score(query, k=k)
+            
+            # Convert to standard format
+            results = []
+            for doc, score in semantic_results:
+                results.append({
+                    "title": doc.metadata.get("title", "Unknown"),
+                    "content": doc.page_content[:500] + "..." if len(doc.page_content) > 500 else doc.page_content,
+                    "score": 1 - score,  # Convert distance to similarity
+                    "document_id": doc.metadata.get("document_id", ""),
+                    "chunk_id": doc.metadata.get("chunk_id", ""),
+                    "file_type": doc.metadata.get("file_type", "unknown"),
+                    "created_at": doc.metadata.get("created_at", ""),
+                    "match_type": "semantic"
+                })
+            
+            return results
+            
+        except Exception as e:
+            print(f"❌ Error in semantic search: {e}")
+            return []
+    
+    async def keyword_search(self, query: str, k: int = 5) -> List[Dict[str, Any]]:
+        """Perform keyword-based search on document content"""
+        try:
+            if not self.initialized:
+                return []
+            
+            # Get keyword search results
+            keyword_results = self._keyword_search(query)
+            
+            # Return top k results
+            return keyword_results[:k]
+            
+        except Exception as e:
+            print(f"❌ Error in keyword search: {e}")
+            return []
+    
     def _keyword_search(self, query: str) -> List[Dict[str, Any]]:
         """Perform keyword-based search on document content"""
         results = []
@@ -535,20 +580,26 @@ Please provide a detailed, helpful answer based on the context above."""
             return {"error": str(e)}
     
     def rebuild_vectorstore(self) -> bool:
-        """Rebuild the vector store from all uploaded documents"""
+        """Rebuild the vector store from all uploaded documents and Elasticsearch documents"""
         try:
             if not self.initialized:
                 return False
             
-            print("🔄 Rebuilding vector store from uploaded documents...")
+            print("🔄 Rebuilding vector store from all documents...")
             
             # Clear existing vector store
-            self.vectorstore.delete_collection()
+            try:
+                if self.vectorstore:
+                    self.vectorstore.delete_collection()
+            except Exception as e:
+                print(f"Warning: Could not delete existing collection: {e}")
+            
             self._initialize_vectorstore()
             self._initialize_qa_chain()
             
-            # Add all uploaded documents
             success_count = 0
+            
+            # Add all uploaded documents (manual uploads)
             for doc in uploaded_documents:
                 if doc.get("status") == "indexed" and "file_path" in doc:
                     if self.add_document_to_vectorstore(
@@ -558,11 +609,89 @@ Please provide a detailed, helpful answer based on the context above."""
                     ):
                         success_count += 1
             
+            # Add documents from Elasticsearch (Dropbox and MongoDB)
+            try:
+                from elasticsearch import Elasticsearch
+                es = Elasticsearch(['http://rag-elasticsearch:9200'])
+                
+                # Query the documents index for all documents
+                query = {
+                    "query": {"match_all": {}},
+                    "size": 1000
+                }
+                
+                # Get all documents from the documents index (includes Dropbox, MongoDB, and manual uploads)
+                try:
+                    response = es.search(index="documents", body=query)
+                    print(f"Found {response['hits']['total']['value']} documents in Elasticsearch")
+                    
+                    for hit in response["hits"]["hits"]:
+                        doc = hit["_source"]
+                        content = doc.get("content", "")
+                        if content and len(content.strip()) > 0:
+                            if self.add_document_content_to_vectorstore(
+                                content=content,
+                                document_id=hit["_id"],
+                                title=doc.get("title", "Unknown"),
+                                metadata={
+                                    "source": doc.get("source", "unknown"),
+                                    "file_type": doc.get("file_type", "unknown"),
+                                    "path": doc.get("path", ""),
+                                    "created_at": doc.get("indexed_at", doc.get("created_at", ""))
+                                }
+                            ):
+                                success_count += 1
+                except Exception as e:
+                    print(f"Warning: Error querying documents: {e}")
+                    
+            except Exception as e:
+                print(f"Warning: Error connecting to Elasticsearch: {e}")
+            
             print(f"✅ Rebuilt vector store with {success_count} documents")
             return True
             
         except Exception as e:
             print(f"❌ Error rebuilding vector store: {e}")
+            return False
+    
+    def add_document_content_to_vectorstore(self, content: str, document_id: str, title: str, metadata: dict = None) -> bool:
+        """Add document content directly to the vector store"""
+        try:
+            if not self.initialized or not content.strip():
+                return False
+            
+            # Create text splitter for chunking
+            text_splitter = RecursiveCharacterTextSplitter(
+                chunk_size=1000,
+                chunk_overlap=200,
+                length_function=len,
+                separators=["\n\n", "\n", " ", ""]
+            )
+            
+            # Split the content into chunks
+            chunks = text_splitter.split_text(content)
+            
+            # Create documents with metadata
+            documents = []
+            for i, chunk in enumerate(chunks):
+                doc_metadata = {
+                    "document_id": document_id,
+                    "title": title,
+                    "chunk_id": f"{document_id}_chunk_{i}",
+                    "chunk_index": i,
+                    **(metadata or {})
+                }
+                documents.append(Document(page_content=chunk, metadata=doc_metadata))
+            
+            # Add to vector store
+            if documents:
+                self.vectorstore.add_documents(documents)
+                return True
+            
+            return False
+            
+        except Exception as e:
+            print(f"❌ Error adding document content to vectorstore: {e}")
             return False
 
 

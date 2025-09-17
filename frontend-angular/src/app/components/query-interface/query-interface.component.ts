@@ -230,7 +230,9 @@ export class QueryInterfaceComponent implements OnInit {
   queryRequest: QueryRequest = {
     query: '',
     model: 'llama3.1:8b',
-    max_results: 5
+    max_results: 5,
+    search_method: 'hybrid',
+    include_sources: true
   };
 
   queryResponse: QueryResponse | null = null;

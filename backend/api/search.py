@@ -71,7 +71,7 @@ async def rebuild_vectorstore():
             return {"error": "LangChain service not available"}
         
         # Rebuild vector store
-        success = await langchain_service.rebuild_vectorstore()
+        success = langchain_service.rebuild_vectorstore()
         
         if success:
             return {
@@ -98,7 +98,6 @@ async def hybrid_search(request: QueryRequest):
         # Perform hybrid search
         results = await langchain_service.hybrid_search(
             query=request.query,
-            k=request.max_results,
             semantic_weight=0.7,  # 70% semantic, 30% keyword
             keyword_weight=0.3
         )
@@ -154,12 +153,16 @@ async def advanced_search(request: dict):
         elif search_method == "keyword":
             results = await langchain_service.keyword_search(query, k=max_results)
         else:  # hybrid
-            results = await langchain_service.hybrid_search(
+            hybrid_result = await langchain_service.hybrid_search(
                 query=query,
-                k=max_results,
                 semantic_weight=0.7,
                 keyword_weight=0.3
             )
+            # Extract sources from hybrid_search result
+            if isinstance(hybrid_result, dict) and 'sources' in hybrid_result:
+                results = hybrid_result['sources'][:max_results]
+            else:
+                results = []
         
         # Apply filters if any
         if filters:
@@ -220,12 +223,16 @@ async def query_documents(request: QueryRequest):
                         request.query, k=request.max_results
                     )
                 else:  # hybrid
-                    search_results = await langchain_service.hybrid_search(
+                    hybrid_result = await langchain_service.hybrid_search(
                         query=request.query,
-                        k=request.max_results,
                         semantic_weight=0.7,
                         keyword_weight=0.3
                     )
+                    # Extract sources from hybrid_search result
+                    if isinstance(hybrid_result, dict) and 'sources' in hybrid_result:
+                        search_results = hybrid_result['sources'][:request.max_results]
+                    else:
+                        search_results = []
             except Exception as e:
                 logger.warning(f"Search failed, proceeding without context: {e}")
         

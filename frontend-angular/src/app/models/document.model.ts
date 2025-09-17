@@ -18,6 +18,8 @@ export interface QueryRequest {
   query: string;
   model: string;
   max_results?: number;
+  search_method?: string;
+  include_sources?: boolean;
 }
 
 export interface QueryResponse {
