@@ -385,6 +385,7 @@ Please provide a detailed, helpful answer based on the context above."""
         query_lower = query.lower()
         query_words = set(re.findall(r'\b\w+\b', query_lower))
         
+        # Search uploaded documents (manual uploads)
         for doc in uploaded_documents:
             if doc.get("status") != "indexed":
                 continue
@@ -412,6 +413,85 @@ Please provide a detailed, helpful answer based on the context above."""
                     "created_at": doc.get("created_at", ""),
                     "match_type": "keyword"
                 })
+        
+        # Search Elasticsearch documents (Dropbox, MongoDB, etc.)
+        try:
+            from elasticsearch import Elasticsearch
+            es = Elasticsearch(['http://rag-elasticsearch:9200'])
+            
+            # Create Elasticsearch query for keyword search
+            # Use bool query with should clauses for better matching
+            es_query = {
+                "query": {
+                    "bool": {
+                        "should": [
+                            {
+                                "wildcard": {
+                                    "title": f"*{query.lower()}*"
+                                }
+                            },
+                            {
+                                "match": {
+                                    "title": {
+                                        "query": query,
+                                        "boost": 2.0
+                                    }
+                                }
+                            },
+                            {
+                                "match": {
+                                    "content": {
+                                        "query": query
+                                    }
+                                }
+                            }
+                        ],
+                        "minimum_should_match": 1
+                    }
+                },
+                "highlight": {
+                    "fields": {
+                        "content": {
+                            "fragment_size": 300,
+                            "number_of_fragments": 1
+                        }
+                    }
+                },
+                "size": 20
+            }
+            
+            response = es.search(index="documents", body=es_query)
+            
+            for hit in response["hits"]["hits"]:
+                doc = hit["_source"]
+                content = doc.get("content", "")
+                title = doc.get("title", "")
+                
+                if content and title:
+                    # Use Elasticsearch score
+                    score = hit["_score"] / 10.0  # Normalize score
+                    
+                    # Get highlighted snippet if available
+                    snippet = ""
+                    if "highlight" in hit and "content" in hit["highlight"]:
+                        snippet = hit["highlight"]["content"][0]
+                    else:
+                        # Extract relevant snippet manually
+                        snippet = self._extract_relevant_snippet(content.lower(), query_words, 300)
+                    
+                    results.append({
+                        "title": title,
+                        "content": snippet,
+                        "score": score,
+                        "document_id": hit["_id"],
+                        "chunk_id": f"es_keyword_{hit['_id']}",
+                        "file_type": doc.get("file_type", "unknown"),
+                        "created_at": doc.get("indexed_at", doc.get("created_at", "")),
+                        "match_type": "keyword"
+                    })
+            
+        except Exception as e:
+            print(f"Warning: Error in Elasticsearch keyword search: {e}")
         
         return sorted(results, key=lambda x: x["score"], reverse=True)
     
