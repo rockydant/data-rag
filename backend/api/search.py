@@ -206,6 +206,9 @@ async def advanced_search(request: dict):
 @router.post("/query")
 async def query_documents(request: QueryRequest):
     """Query documents using AI with context from search results"""
+    import time
+    start_time = time.time()
+    
     try:
         if not request.query:
             return {"error": "Query is required"}
@@ -291,6 +294,9 @@ Note: No relevant documents were found in the knowledge base, so please provide 
                     ai_response = response.json()
                     answer = ai_response.get("response", "No response generated")
                     
+                    # Calculate processing time
+                    processing_time = round(time.time() - start_time, 2)
+                    
                     return {
                         "success": True,
                         "answer": answer,
@@ -298,18 +304,22 @@ Note: No relevant documents were found in the knowledge base, so please provide 
                         "model_used": request.model,
                         "search_method": request.search_method,
                         "context_documents": len(search_results),
+                        "processing_time": processing_time,
                         "query": request.query
                     }
                 else:
-                    return {"error": f"AI model request failed: {response.status_code}"}
+                    processing_time = round(time.time() - start_time, 2)
+                    return {"error": f"AI model request failed: {response.status_code}", "processing_time": processing_time}
                     
         except Exception as e:
             logger.error(f"Error querying AI model: {e}")
-            return {"error": f"AI query failed: {str(e)}"}
+            processing_time = round(time.time() - start_time, 2)
+            return {"error": f"AI query failed: {str(e)}", "processing_time": processing_time}
         
     except Exception as e:
         logger.error(f"Error processing query: {e}")
-        return {"error": f"Query processing failed: {str(e)}"}
+        processing_time = round(time.time() - start_time, 2)
+        return {"error": f"Query processing failed: {str(e)}", "processing_time": processing_time}
 
 @router.get("/models")
 async def list_models():
