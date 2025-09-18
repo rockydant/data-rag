@@ -122,7 +122,13 @@ A complete internal RAG (Retrieval Augmented Generation) stack with a profession
 - ✅ **Document Visibility Fix**: Resolved document display issues with proper Elasticsearch integration
 - ✅ **Status Accuracy**: Corrected frontend status indicators to match backend reality
 
-### **🔧 Recent System Fixes (Latest)**
+### **🔧 Recent System Fixes & Enhancements (Latest)**
+- ✅ **Query System Overhaul**: Fixed semantic search to find documents from all sources (Dropbox, MongoDB, manual uploads)
+- ✅ **HTS Document Discovery**: Enhanced search to properly index and find specific documents like HTS research files
+- ✅ **Keyword Search Enhancement**: Improved keyword search with Elasticsearch integration for better document matching
+- ✅ **Vector Store Integration**: Added missing semantic_search and keyword_search methods to LangChain service
+- ✅ **MongoDB Scaling**: Increased indexing limits from 10,000 to 1,000,000 documents per collection
+- ✅ **Search Method Fixes**: Corrected hybrid search to properly combine semantic and keyword results
 - ✅ **Elasticsearch Connection**: Fixed missing scheme parameter causing connection failures
 - ✅ **Document API Enhancement**: Updated `/api/documents` to query Elasticsearch instead of in-memory storage
 - ✅ **Indexing Status Display**: Fixed MongoDB collection indexing status to show accurate "Indexed" vs "Not Indexed" states
@@ -187,7 +193,7 @@ A complete internal RAG (Retrieval Augmented Generation) stack with a profession
 - **Database Connectivity**: Connect to MongoDB clusters with connection string authentication
 - **Database Switching**: Dynamically switch between different MongoDB databases
 - **Collection Management**: View and manage MongoDB collections with document counts and sizes
-- **Configurable Indexing**: Set custom limits for document indexing (1-10,000 documents per collection)
+- **Configurable Indexing**: Set custom limits for document indexing (1-1,000,000 documents per collection)
 - **Batch Processing**: Configure batch sizes for optimal performance (1-1,000 documents per batch)
 - **Auto-indexing**: Option to automatically index new collections when detected
 - **Timeout Management**: Set maximum indexing time limits (60-3,600 seconds)
@@ -564,11 +570,12 @@ curl -X POST http://localhost:11434/api/generate \
 
 - ✅ **Response Time**: 6-12 seconds for complex queries (improved with hybrid search)
 - ✅ **Document Processing**: Instant indexing of uploaded files
-- ✅ **AI Quality**: Natural, conversational responses with context awareness
+- ✅ **AI Quality**: Natural, conversational responses with context awareness from YOUR documents
 - ✅ **Reliability**: 99%+ uptime with proper Ollama setup
-- ✅ **Scalability**: Handles 136+ document chunks and complex queries
+- ✅ **Scalability**: Handles 612+ indexed documents from multiple sources (MongoDB, Dropbox, manual uploads)
 - ✅ **UI Performance**: Fast, responsive Angular frontend with real-time updates
-- ✅ **Search Accuracy**: Hybrid search combining semantic and keyword matching
+- ✅ **Search Accuracy**: Enhanced hybrid search with Elasticsearch integration finds specific documents
+- ✅ **Document Discovery**: Successfully finds and uses specific research documents (e.g., HTS files)
 - ✅ **Chat Interface**: Multi-threaded conversations with persistent history
 - ✅ **Advanced Processing**: OCR, table extraction, and code highlighting
 - ✅ **Bulk Operations**: Efficient multi-document management
@@ -576,6 +583,7 @@ curl -X POST http://localhost:11434/api/generate \
 - ✅ **Cloud Integration**: Dropbox OAuth authentication and file sync
 - ✅ **Internet Search**: Real-time web search with content extraction
 - ✅ **Multi-Source Search**: Combined local, cloud, and web search results
+- ✅ **Enterprise Scale**: MongoDB collections support up to 1,000,000 documents
 
 ### Tested Use Cases
 

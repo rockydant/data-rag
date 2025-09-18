@@ -414,7 +414,7 @@ class MongoDBService:
         try:
             # Validate config
             validated_config = {
-                "max_documents": min(max(int(config.get("max_documents", 1000)), 1), 10000),  # 1-10000
+                "max_documents": min(max(int(config.get("max_documents", 1000)), 1), 1000000),  # 1-1,000,000
                 "batch_size": min(max(int(config.get("batch_size", 100)), 1), 1000),  # 1-1000
                 "auto_index": bool(config.get("auto_index", False)),
                 "indexing_timeout": min(max(int(config.get("indexing_timeout", 300)), 60), 3600),  # 1-60 minutes
