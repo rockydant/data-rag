@@ -1,4 +1,4 @@
-# Ethika RAG Stack - Production Ready
+# RAG Stack - Production Ready
 
 A complete internal RAG (Retrieval Augmented Generation) stack with a professional Angular frontend that indexes your documents and answers questions using your local Ollama models with natural, conversational AI responses.
 
